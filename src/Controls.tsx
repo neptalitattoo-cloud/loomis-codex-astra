@@ -17,6 +17,7 @@ import {
   PanelsTopLeft,
   RotateCcw,
   ScanFace,
+  WandSparkles,
   SlidersHorizontal,
   X,
 } from 'lucide-react'
@@ -226,6 +227,8 @@ interface InspectorProps {
   select: (i: number) => void
   onExport: () => void
   onIsolate: () => void
+  onEngine: () => void
+  engineName: string
   history: boolean
   setHistory: (value: boolean) => void
   showSteps: () => void
@@ -249,6 +252,8 @@ export function Inspector({
   select,
   onExport,
   onIsolate,
+  onEngine,
+  engineName,
   history,
   setHistory,
   showSteps,
@@ -396,6 +401,10 @@ export function Inspector({
                   <button className="secondary wide" onClick={onIsolate}>
                     <ScanFace />
                     {project?.isolated ? 'Restaurar fondo' : 'Aislar retrato'}
+                  </button>
+                  <button className="secondary wide engine-link" onClick={onEngine}>
+                    <WandSparkles />
+                    Motor de dibujo · {engineName}
                   </button>
                 </>
               ) : (

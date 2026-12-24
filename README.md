@@ -39,6 +39,32 @@ Los seis primeros pasos superponen las guías al original. Puedes atenuar u ocul
 - La cuadrícula proporcional de 8 × 8, el espejo y el modo enfoque ayudan a comprobar distancias, asimetrías y valores. Se aplican a la vista. Los PNG conservan la orientación original y el lienzo completo.
 - En escritorio, usa ← y → para navegar, B para lápiz, E para goma, H para mano, G para cuadrícula, M para espejo, F para enfoque y 0 para encajar. Deshaz con Ctrl o ⌘ + Z y añade Mayús para rehacer.
 
+## Motor de dibujo: grafito local o difusión IA
+
+El botón **Motor** de la barra superior, o **Motor de dibujo** en el panel de capas de los pasos de dibujo, abre el selector de motor. El valor por defecto es siempre **Grafito local**: el motor de grafito en Web Worker, que funciona sin conexión, sin claves y sin enviar la foto a ningún sitio.
+
+En **Difusión IA** puedes elegir, de forma opcional:
+
+| Opción | Modelo | Credencial |
+| --- | --- | --- |
+| **OpenAI** | `gpt-image-2.6-flare` por defecto; `gpt-image-1` aparece como retirado | Clave API, enviada como `Authorization: Bearer` a `/v1/images/edits` |
+| **Google Gemini** | `gemini-2.5-flash-image` | Clave API en la cabecera `x-goog-api-key` |
+| **fal.ai** | `fal-ai/flux-pro/kontext` | Clave API, enviada como `Authorization: Key` |
+| **Mi computadora** | Tu propio puente o servidor | URL completa terminada en `/sketch` y token Bearer opcional |
+
+La foto solo se envía al pulsar **Generar dibujo**. Nunca ocurre al abrir una foto ni al mover un control. Puedes cancelar la generación, que tiene un límite de 90 s. El dibujo recibido se guarda en memoria para esa foto, ese proveedor y esos ajustes, así que **Usar dibujo guardado** no vuelve a enviar la foto ni gasta cuota. El resultado se convierte a gris, se le quita el tinte del papel y se alinea con la cara detectada. Después pasa por el motor de grafito para obtener los cuatro estudios 07–10, que también son los que se exportan al ZIP de Procreate. Las guías 01–06 y tus trazos no cambian. **Grafito local → Usar grafito local** recupera el dibujo local, y al abrir otra foto se vuelve al grafito local.
+
+Las claves y tokens se guardan solo en memoria. Si marcas **Recordar en este dispositivo**, se guardan sin cifrar en el `localStorage` de ese navegador, por proveedor. Desmarca la casilla para borrarlos. Si cambias la URL del servidor, se borra el token del puente.
+
+### Conectar tu MacBook Air
+
+1. Inicia en el Mac el puente que atiende `POST /sketch`. Debe aceptar JSON `{ imageBase64, mimeType, prompt? }` y, si lo configuras, `Authorization: Bearer <token>`. Puede responder con bytes `image/png`, `image/jpeg` o `image/webp`, o con JSON `{ imageBase64 }`, `{ image }` o `{ dataUrl }`.
+2. Copia en **URL del servidor** la dirección completa, por ejemplo `https://mi-mac.red.ts.net/sketch`.
+3. Como el taller publicado usa HTTPS, el puente también debe usar HTTPS, por ejemplo con Tailscale Serve. Con Tailscale, el iPad, el iPhone o el ordenador desde el que abres el taller debe estar conectado a la misma red de Tailscale.
+4. Si aparece un error de conexión, comprueba el certificado HTTPS y que el puente permita el origen de esta web mediante CORS, además de las peticiones `OPTIONS` y `POST` y las cabeceras `Content-Type` y `Authorization`.
+
+Los errores de clave o token (401/403), de cuota (429), de modelo no disponible (404), de red o CORS y de tiempo agotado se explican en español dentro del panel.
+
 ## Importación en Procreate
 
 [Descargar el ZIP de ejemplo con las 12 capas del retrato de demostración](docs/Loomis-Procreate.zip) · 1122 × 1402 px.
@@ -88,7 +114,7 @@ npx playwright install --with-deps chromium webkit
 npm run test:e2e
 ```
 
-Vitest cubre detección, geometría, edición de puntos, segmentación, grafito, exportación y generación de la caché. Playwright prueba Chromium de escritorio a 1440 × 900, móvil táctil a 390 × 844 y WebKit táctil para iPad a 1024 × 768. Usa Chrome si está disponible en Linux. En este entorno, WebKit se inicia con bibliotecas de compatibilidad locales en `.work/webkit/` si existe su lanzador. En una instalación normal se usa el ejecutable de Playwright. Las pruebas se ejecutan en serie para acotar la memoria. Comprueban el contenido de los PNG y del ZIP, el modo sin conexión con fotos nuevas y los controles. Guardan capturas en `test-results/`.
+Vitest cubre detección, geometría, edición de puntos, segmentación, grafito, exportación, generación de la caché, los conectores de difusión y puente local y la alineación de dibujos externos. Playwright prueba Chromium de escritorio a 1440 × 900, móvil táctil a 390 × 844 y WebKit táctil para iPad a 1024 × 768. Usa Chrome si está disponible en Linux. En este entorno, WebKit se inicia con bibliotecas de compatibilidad locales en `.work/webkit/` si existe su lanzador. En una instalación normal se usa el ejecutable de Playwright. Las pruebas se ejecutan en serie para acotar la memoria. Comprueban el contenido de los PNG y del ZIP, el modo sin conexión con fotos nuevas y los controles. Guardan capturas en `test-results/`.
 
 ### Instalación en iPad y iPhone
 

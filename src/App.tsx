@@ -11,9 +11,14 @@ import {
   Menu,
   Pencil,
   Upload,
+  WandSparkles,
   X,
 } from 'lucide-react'
 import { IconButton, Inspector, Steps } from './Controls'
+import { EnginePanel } from './EnginePanel'
+import { engineNames, type Drawing, type Engine, type Options } from './engines'
+import type { Provider } from './external'
+import type { PencilStudies } from './pencil'
 import { Stage } from './Stage'
 import { defaults } from './geometry'
 import { guideCount, steps } from './lessons'
@@ -31,7 +36,7 @@ import {
 } from './studio'
 import { guide, layerPng, layersZip, saveBlob } from './export'
 
-type DialogName = 'photo' | 'export' | 'help' | 'clear' | 'tip'
+type DialogName = 'photo' | 'export' | 'help' | 'clear' | 'tip' | 'engine'
 const modes = [
   ['Foto', Photo],
   ['Guías', Layers],
@@ -94,6 +99,16 @@ function App() {
   const [exportLayer, setExportLayer] = useState('final')
   const [failure, setFailure] = useState('')
   const file = useRef<HTMLInputElement>(null)
+  // El grafito local es siempre el punto de partida. El motor activo y los
+  // estudios locales se conservan aparte para poder volver a ellos sin recalcular.
+  const [engine, setEngine] = useState<Engine>('local')
+  const engineRef = useRef<Engine>('local')
+  const local = useRef<{ source: HTMLCanvasElement; studies?: PencilStudies; isolated: boolean }>(null)
+  const preferences = useRef(new Map<Provider, Options>())
+  const changeEngine = (next: Engine) => {
+    engineRef.current = next
+    setEngine(next)
+  }
   const drawing = mode === 'Lápiz' || (mode === 'Guías' && step >= guideCount)
   const manual = tool === 'align' || tool === 'sphere' || tool === 'pins'
   const clear = () => {
@@ -119,6 +134,8 @@ function App() {
     try {
       const current = await openPhoto(upload)
       setProject(current)
+      local.current = { source: current.source, isolated: false }
+      changeEngine('local')
       setDialog(undefined)
       setStep(0)
       setMode('Guías')
@@ -138,7 +155,11 @@ function App() {
       else if (upload) setNotice('Rostro detectado · 478 puntos')
       void studiesFor(current.source)
         .then((studies) => {
-          setProject((p) => (p?.source === current.source ? { ...p, studies } : p))
+          if (local.current?.source === current.source) local.current.studies = studies
+          // Un dibujo externo aplicado mientras tanto no debe perderse.
+          setProject((p) =>
+            p?.source === current.source && engineRef.current === 'local' ? { ...p, studies } : p,
+          )
         })
         .catch(() => setNotice('No se pudo preparar el dibujo. Prueba con otra foto.'))
     } catch (e) {
@@ -205,7 +226,16 @@ function App() {
     try {
       const isolated = !project.isolated
       const studies = await studiesFor(project.source, isolated)
-      setProject({ ...project, isolated, studies })
+      if (local.current?.source === project.source)
+        local.current = { source: project.source, studies, isolated }
+      // Con un motor externo activo, aislar solo prepara el grafito local.
+      setProject((p) =>
+        p?.source !== project.source
+          ? p
+          : engineRef.current === 'local'
+            ? { ...p, isolated, studies }
+            : { ...p, isolated },
+      )
       setNotice(isolated ? 'Fondo blanco aplicado al dibujo' : 'Fondo original restaurado')
     } catch {
       setNotice('No se pudo separar el sujeto del fondo. Se conserva el dibujo original.')
@@ -239,6 +269,37 @@ function App() {
       batch?.dispose()
       setBusy('')
     }
+  }
+  function applyEngine(drawing?: Drawing) {
+    if (!project) return
+    if (drawing) {
+      setProject({ ...project, studies: drawing.studies })
+      changeEngine(drawing.provider)
+      setNotice('Dibujo de ' + engineNames[drawing.provider] + ' aplicado a los estudios 07–10')
+    } else {
+      const saved = local.current
+      if (saved?.source === project.source && saved.studies)
+        setProject({ ...project, studies: saved.studies, isolated: saved.isolated })
+      else if (engine !== 'local') {
+        const isolated = !!project.isolated
+        void studiesFor(project.source, isolated)
+          .then((studies) => {
+            if (local.current?.source === project.source)
+              local.current = { source: project.source, studies, isolated }
+            setProject((p) =>
+              p?.source === project.source && engineRef.current === 'local' ? { ...p, studies } : p,
+            )
+          })
+          .catch(() => setNotice('No se pudo preparar el dibujo. Prueba con otra foto.'))
+      }
+      if (engine !== 'local') setNotice('Grafito local restaurado')
+      changeEngine('local')
+    }
+    setDialog(undefined)
+    setStep(steps.length - 1)
+    setMode('Lápiz')
+    setExpanded(false)
+    if (manual) setTool('hand')
   }
   useEffect(() => {
     const hotkey = (e: KeyboardEvent) => {
@@ -288,6 +349,16 @@ function App() {
           ))}
         </div>
         <div className="header-actions">
+          <button
+            className={'secondary engine-trigger' + (engine !== 'local' ? ' external' : '')}
+            aria-label="Motor de dibujo"
+            title={'Motor de dibujo · ' + engineNames[engine]}
+            onClick={() => openDialog('engine')}
+            disabled={!project}
+          >
+            <WandSparkles />
+            <span>Motor</span>
+          </button>
           <button className="secondary" aria-label="Nueva foto" onClick={() => openDialog('photo')}>
             <ImagePlus />
             <span>Nueva foto</span>
@@ -368,6 +439,8 @@ function App() {
           photoMode={mode === 'Foto'}
           onExport={() => openDialog('export')}
           onIsolate={isolatePhoto}
+          onEngine={() => openDialog('engine')}
+          engineName={engineNames[engine]}
           showSteps={() => setShowSteps(true)}
           onTip={() => openDialog('tip')}
           showControls={() => {
@@ -402,6 +475,7 @@ function App() {
               help: 'Ayuda y atajos',
               clear: 'Borrar práctica',
               tip: 'Consejo del paso ' + (step + 1),
+              engine: 'Motor de dibujo',
             }[dialog]
           }
         >
@@ -497,6 +571,14 @@ function App() {
                 ))}
               </details>
             </>
+          )}
+          {dialog === 'engine' && project && (
+            <EnginePanel
+              project={project}
+              active={engine}
+              preferences={preferences.current}
+              apply={applyEngine}
+            />
           )}
           {dialog === 'help' && (
             <>

@@ -62,25 +62,47 @@ export async function openPhoto(file?: File): Promise<Project> {
   }
 }
 
-export async function studiesFor(source: HTMLCanvasElement, isolated = false): Promise<PencilStudies> {
+export async function studiesFor(
+  source: HTMLCanvasElement,
+  isolated = false,
+  signal?: AbortSignal,
+): Promise<PencilStudies> {
+  signal?.throwIfAborted()
   const data = isolated
     ? await (await import('./isolate')).isolate(source)
     : source.getContext('2d')!.getImageData(0, 0, source.width, source.height)
+  signal?.throwIfAborted()
   try {
     return await new Promise<PencilStudies>((resolve, reject) => {
       const worker = new Worker(new URL('./pencil.worker.ts', import.meta.url), { type: 'module' })
-      worker.onmessage = (e: MessageEvent<PencilStudies>) => {
+      const dispose = () => {
+        signal?.removeEventListener('abort', cancel)
         worker.terminate()
+      }
+      const cancel = () => {
+        dispose()
+        reject(signal?.reason)
+      }
+      signal?.addEventListener('abort', cancel)
+      worker.onmessage = (e: MessageEvent<PencilStudies>) => {
+        dispose()
         resolve(e.data)
       }
       worker.onerror = () => {
-        worker.terminate()
+        dispose()
         reject(new Error('Error en el proceso de dibujo'))
       }
-      worker.postMessage(data)
+      try {
+        worker.postMessage(data)
+      } catch (error) {
+        dispose()
+        reject(error)
+      }
     })
   } catch {
+    signal?.throwIfAborted()
     const { renderPencil } = await import('./pencil')
+    signal?.throwIfAborted()
     return renderPencil(data)
   }
 }
