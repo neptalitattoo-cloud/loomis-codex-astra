@@ -1,0 +1,193 @@
+import { detectFace, type Point } from './detection'
+import { construction, demoPoints, drawGuide, template, defaults, type Adjustment } from './geometry'
+import { guideCount, steps, studyKeys } from './lessons'
+import type { PencilStudies } from './pencil'
+import type { Layer } from './export'
+
+export type Mode = 'Foto' | 'Guías' | 'Lápiz'
+export type Tool = 'hand' | 'pen' | 'eraser' | 'align' | 'sphere' | 'pins'
+export type Project = {
+  source: HTMLCanvasElement
+  points: Point[]
+  demo: boolean
+  automatic: boolean
+  studies?: PencilStudies
+  isolated?: boolean
+}
+export type Opacity = { photo: number; guide: number; study: number; ink: number }
+export const opacityDefault: Opacity = { photo: 82, guide: 100, study: 100, ink: 100 }
+export const initialView = { zoom: 1, x: 0, y: 0 }
+export type View = typeof initialView
+export type InkPoint = Point & { pressure: number }
+export type Stroke = { points: InkPoint[]; width: number; erase: boolean }
+
+export function canvasOf({ width, height }: Pick<HTMLCanvasElement, 'width' | 'height'>, white = false) {
+  const result = document.createElement('canvas')
+  result.width = width
+  result.height = height
+  if (white) {
+    const ctx = result.getContext('2d')!
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, width, height)
+  }
+  return result
+}
+
+export async function openPhoto(file?: File): Promise<Project> {
+  const image = new Image()
+  const url = file ? URL.createObjectURL(file) : import.meta.env.BASE_URL + 'retrato.jpg'
+  try {
+    image.src = url
+    await image.decode()
+    if (Math.min(image.naturalWidth, image.naturalHeight) < 32)
+      throw new Error('La imagen es demasiado pequeña. Elige otra foto.')
+    const ratio = Math.min(1, 1700 / Math.max(image.naturalWidth, image.naturalHeight))
+    const source = canvasOf(
+      {
+        width: Math.max(1, Math.round(image.naturalWidth * ratio)),
+        height: Math.max(1, Math.round(image.naturalHeight * ratio)),
+      },
+      true,
+    )
+    source.getContext('2d')!.drawImage(image, 0, 0, source.width, source.height)
+    const points = file ? await detectFace(source).catch(() => null) : demoPoints
+    return {
+      source,
+      demo: !file,
+      points: points ?? template(source.width, source.height),
+      automatic: !!points,
+    }
+  } finally {
+    if (file) URL.revokeObjectURL(url)
+  }
+}
+
+export async function studiesFor(source: HTMLCanvasElement, isolated = false): Promise<PencilStudies> {
+  const data = isolated
+    ? await (await import('./isolate')).isolate(source)
+    : source.getContext('2d')!.getImageData(0, 0, source.width, source.height)
+  try {
+    return await new Promise<PencilStudies>((resolve, reject) => {
+      const worker = new Worker(new URL('./pencil.worker.ts', import.meta.url), { type: 'module' })
+      worker.onmessage = (e: MessageEvent<PencilStudies>) => {
+        worker.terminate()
+        resolve(e.data)
+      }
+      worker.onerror = () => {
+        worker.terminate()
+        reject(new Error('Error en el proceso de dibujo'))
+      }
+      worker.postMessage(data)
+    })
+  } catch {
+    const { renderPencil } = await import('./pencil')
+    return renderPencil(data)
+  }
+}
+
+export function paintBase(
+  canvas: HTMLCanvasElement,
+  project: Project,
+  mode: Mode,
+  step: number,
+  opacity: Opacity,
+  adjust: Adjustment,
+  showHistory: boolean,
+) {
+  const ctx = canvas.getContext('2d')!
+  const { source, studies, points } = project
+  const { width, height } = source
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width
+    canvas.height = height
+  }
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, width, height)
+  const isDrawing = mode === 'Lápiz' || (mode === 'Guías' && step >= guideCount)
+  if (isDrawing && studies) {
+    const study = studies[mode === 'Lápiz' ? 'final' : studyKeys[step - guideCount]]
+    ctx.putImageData(study, 0, 0)
+    ctx.globalAlpha = 1 - opacity.study / 100
+    ctx.fillRect(0, 0, width, height)
+  } else {
+    ctx.globalAlpha = mode === 'Foto' ? 1 : opacity.photo / 100
+    ctx.drawImage(source, 0, 0)
+  }
+  ctx.globalAlpha = 1
+  if (mode === 'Guías' && !isDrawing) {
+    const g = construction(points, adjust)
+    if (showHistory)
+      for (let i = 0; i < step; i++) {
+        drawGuide(ctx, g, i, (opacity.guide / 100) * (step > 3 ? 0.32 : 0.58))
+      }
+    drawGuide(ctx, g, step, opacity.guide / 100)
+  }
+}
+
+export function paintStroke(ctx: CanvasRenderingContext2D, stroke: Stroke, start = 0) {
+  ctx.save()
+  ctx.lineCap = ctx.lineJoin = 'round'
+  ctx.strokeStyle = '#282526'
+  ctx.globalCompositeOperation = stroke.erase ? 'destination-out' : 'source-over'
+  for (let i = start; i < stroke.points.length; i++) {
+    const a = stroke.points[i - 1] ?? stroke.points[0]
+    const b = stroke.points[i]
+    ctx.lineWidth = stroke.width * (stroke.erase ? 1 : 0.24 + (1.52 * (a.pressure + b.pressure)) / 2)
+    ctx.beginPath()
+    ctx.moveTo(a.x, a.y)
+    ctx.lineTo(b.x + 0.001, b.y)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+// Las capas se codifican en serie. Un solo búfer se reutiliza en cada paso
+// para mantener estable el uso de memoria de Canvas en Safari.
+export function assemble(project: Project, adjust: Adjustment = defaults, strokes: Stroke[] = []) {
+  const { source, points, studies } = project
+  const canvas = canvasOf(source)
+  const ctx = canvas.getContext('2d')!
+  const { width, height } = canvas
+  const g = construction(points, adjust)
+  const layers: Layer[] = [
+    {
+      name: 'Papel blanco',
+      canvas,
+      kind: 'opaque',
+      prepare: () => {
+        ctx.fillStyle = '#fff'
+        ctx.fillRect(0, 0, width, height)
+      },
+    },
+    { name: 'Foto de referencia', canvas: source, kind: 'opaque' },
+  ]
+  steps.forEach(({ title }, i) => {
+    layers.push({
+      name: title,
+      canvas,
+      kind: i < guideCount ? 'transparent' : 'graphite',
+      prepare: () => {
+        ctx.clearRect(0, 0, width, height)
+        if (i < guideCount) drawGuide(ctx, g, i)
+        else if (studies) ctx.putImageData(studies[studyKeys[i - guideCount]], 0, 0)
+      },
+    })
+  })
+  if (strokes.length) {
+    layers.push({
+      name: 'Práctica',
+      canvas,
+      kind: 'transparent',
+      prepare: () => {
+        ctx.clearRect(0, 0, width, height)
+        for (const stroke of strokes) paintStroke(ctx, stroke)
+      },
+    })
+  }
+  return {
+    layers,
+    dispose() {
+      canvas.width = canvas.height = 0
+    },
+  }
+}

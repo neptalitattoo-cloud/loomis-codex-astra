@@ -1,0 +1,111 @@
+# Loomis · Taller de retrato
+
+Una PWA en español para construir un retrato con el método de Andrew Loomis. Puedes estudiar la referencia, practicar con el Apple Pencil y llevar las capas al iPad. El procesamiento ocurre en el navegador. Las fotos y los trazos del usuario permanecen en memoria durante la sesión.
+
+![La esfera y sus ejes de volumen sobre el retrato de demostración](docs/escritorio.png)
+
+[Ver en iPad](docs/ipad.png) · [Ver en móvil](docs/movil.png) · [Ver el acabado a lápiz](docs/acabado.png)
+
+## Primer retrato
+
+1. Abre la app. El primer paso incluye un [retrato sintético creado para este proyecto](docs/retrato.md). Para trabajar con tu propia referencia, toca **Nueva foto** o el icono de imagen con un signo más en el móvil.
+2. Elige una foto que tu navegador pueda abrir. Funciona mejor con una sola persona, la cara despejada y buena luz. El programa respeta la proporción y reduce el lado largo a un máximo de 1700 px para limitar el uso de memoria. El diálogo de exportación muestra el tamaño de trabajo.
+3. En **Guías**, avanza con **Siguiente** o elige un paso del **Recorrido**. **Foto** muestra la referencia original y **Lápiz** permite comprobar el acabado en cualquier momento. En iPhone, el botón de tres líneas abre el recorrido y el de deslizadores junto al número de paso abre las capas.
+4. Si necesitas corregir la detección, abre **Ajustar guías**. En **Conjunto**, arrastra sobre la foto y ajusta escala y rotación. En **Esfera**, cambia el centro y el radio del cráneo. Del paso 2 al 6, **Puntos** muestra marcadores blancos específicos del paso. Por ejemplo, en el 6 puedes mover cada ojo con su iris sin mover el resto de la cara. El botón de flecha circular restablece los ajustes.
+5. Practica en una capa independiente. Escoge el lápiz o la goma y regula el grosor. Baja la opacidad de la fotografía o de las guías para examinar tu línea. Puedes ocultar las dos y practicar sobre papel en blanco.
+6. **Exporta antes de recargar, cerrar o cambiar de foto**. No hay cuenta ni guardado permanente de retratos. La copia sin conexión almacena la aplicación y sus recursos estáticos.
+
+### Recorrido de dibujo
+
+| Paso | Qué dibujar | En qué fijarse |
+| --- | --- | --- |
+| 01 | Esfera craneal | Volumen del cráneo debajo del cabello. |
+| 02 | Ejes del rostro | Giro del eje central e inclinación de las cejas. |
+| 03 | Plano lateral | Elipse de la sien y posición de la oreja. |
+| 04 | Mandíbula | Ángulos, anchura del mentón y transición a las mejillas. |
+| 05 | Tercios faciales | Nacimiento del pelo, cejas, base de la nariz y mentón. |
+| 06 | Rasgos faciales | Ojos e iris, cejas, nariz y labios. |
+| 07 | Silueta y masas | Agrupaciones de pelo, cara y cuello. |
+| 08 | Línea limpia | Bordes esenciales y variaciones de presión. |
+| 09 | Luz y sombra | Cinco valores desde las sombras al blanco. |
+| 10 | Acabado a lápiz | Trama, semitonos, contornos y luces reservadas. |
+
+Los seis primeros pasos superponen las guías al original. Puedes atenuar u ocultar los pasos anteriores. Los cuatro últimos son estudios independientes calculados con los mismos píxeles de la foto. Usa **Aislar retrato** en cualquiera de ellos para sustituir el fondo por papel blanco. El recorte es reversible y mantiene la referencia original.
+
+### Herramientas y gestos
+
+- La mano desplaza el papel. Pellizca con dos dedos para ampliar o usa la rueda del ratón. Un doble toque con la mano activa vuelve a encajar la foto.
+- El lápiz toma la presión de los eventos de puntero cuando la proporciona el dispositivo. También funciona con el dedo o el ratón. La goma solo afecta a los trazos de práctica.
+- La cuadrícula proporcional de 8 × 8, el espejo y el modo enfoque ayudan a comprobar distancias, asimetrías y valores. Se aplican a la vista. Los PNG conservan la orientación original y el lienzo completo.
+- En escritorio, usa ← y → para navegar, B para lápiz, E para goma, H para mano, G para cuadrícula, M para espejo, F para enfoque y 0 para encajar. Deshaz con Ctrl o ⌘ + Z y añade Mayús para rehacer.
+
+## Importación en Procreate
+
+[Descargar el ZIP de ejemplo con las 12 capas del retrato de demostración](docs/Loomis-Procreate.zip) · 1122 × 1402 px.
+
+**Exportar → Descargar capas para Procreate** genera un ZIP en el navegador. También se puede descargar el retrato sobre fondo blanco o un PNG individual de cualquier paso o de la práctica.
+
+1. Guarda el ZIP en Archivos del iPad. Tócalo para descomprimirlo.
+2. En la galería de Procreate, pulsa **Importar** y elige `01-papel-blanco.png`. Así el lienzo tendrá el tamaño exacto de las capas.
+3. En el lienzo, ve a **Acciones → Añadir → Insertar un archivo** e importa la referencia y las capas que quieras, en orden numérico ascendente. Confirma la transformación sin mover ni escalar la imagen.
+4. Baja la opacidad de la referencia para estudiar las guías. Crea una capa nueva encima para practicar. Para el acabado, oculta la foto y las guías y deja activo un solo estudio de grafito encima del papel.
+
+El ZIP incluye `GUIA.txt` y los PNG en orden de abajo arriba. Las opacidades del panel son de vista previa. Se exporta cada capa con su intensidad completa para poder ajustar la opacidad en Procreate.
+
+| Archivos | Contenido |
+| --- | --- |
+| 01 y 02 | Papel blanco y fotografía de referencia, opacos. |
+| 03 a 08 | Una guía de construcción por paso, sobre transparencia. |
+| 09 a 12 | Masas, línea, valores y grafito final, en negro con transparencia proporcional al tono. |
+| 13 | Práctica, solo si hay trazos, con las zonas borradas transparentes. |
+
+## Ejecución y comprobaciones
+
+Se ha usado Node.js 24 y npm 11. La caché de npm está configurada en `.npm-cache/` dentro del repositorio. Los modelos y archivos WASM ya están incluidos.
+
+```bash
+npm ci
+npm run dev
+```
+
+La ruta es [http://127.0.0.1:5173/loomis-codex-astra/](http://127.0.0.1:5173/loomis-codex-astra/) si el puerto está disponible. El service worker solo se registra en producción. Para probar la copia local, usa la compilación.
+
+```bash
+npm run lint
+npm test
+npm run build
+npm run preview -- --host 127.0.0.1
+```
+
+Visita [http://127.0.0.1:4173/loomis-codex-astra/](http://127.0.0.1:4173/loomis-codex-astra/). Espera a que aparezca **Disponible sin conexión** en **Ayuda y atajos**. Desactiva la red, recarga y prueba otra imagen. El arranque local requiere un servidor HTTP en localhost o una publicación HTTPS. Abrir el HTML como archivo local no permite registrar un service worker.
+
+Para ejecutar Playwright, detén la vista previa anterior y deja libre el puerto 4173. El comando usa la carpeta `dist/` creada por `npm run build` y levanta su propio servidor.
+
+```bash
+# En un equipo nuevo sin los motores o sus dependencias
+npx playwright install --with-deps chromium webkit
+
+npm run test:e2e
+```
+
+Vitest cubre detección, geometría, edición de puntos, segmentación, grafito, exportación y generación de la caché. Playwright prueba Chromium de escritorio a 1440 × 900, móvil táctil a 390 × 844 y WebKit táctil para iPad a 1024 × 768. Usa Chrome si está disponible en Linux. En este entorno, WebKit se inicia con bibliotecas de compatibilidad locales en `.work/webkit/` si existe su lanzador. En una instalación normal se usa el ejecutable de Playwright. Las pruebas se ejecutan en serie para acotar la memoria. Comprueban el contenido de los PNG y del ZIP, el modo sin conexión con fotos nuevas y los controles. Guardan capturas en `test-results/`.
+
+### Instalación en iPad y iPhone
+
+Abre la dirección HTTPS en Safari. Pulsa **Compartir → Añadir a pantalla de inicio**. Abre el icono una vez con red y espera a que se complete la instalación de la copia local, unos 28 MB sin comprimir. Si el sistema libera el almacenamiento del sitio o borras sus datos, abre de nuevo con conexión. Las pruebas emulan un iPad con WebKit. La sensibilidad física del Apple Pencil y la importación final en Procreate requieren comprobarse en el dispositivo.
+
+## Decisiones técnicas y de diseño
+
+- **Vite, React y TypeScript estricto.** El área de trabajo oscura y punteada contrasta con el papel blanco. El naranja distingue las guías del grafito. DM Sans identifica controles y Source Serif 4 da jerarquía a las lecciones. Las fuentes y los iconos se distribuyen localmente. El diseño mantiene visibles las instrucciones en horizontal y las coloca bajo la foto en pantallas estrechas.
+- **Detección.** `src/detection.ts` carga MediaPipe Face Landmarker en CPU bajo demanda. Convierte 478 puntos a píxeles de la referencia y reintenta con un recorte central si no detecta un rostro. La demo usa los puntos precalculados de su propia foto. `src/isolate.ts` ejecuta SelfieSegmenter para el recorte opcional. [Procedencia de Face Landmarker](public/vision/CREDITOS.txt) y [de SelfieSegmenter](public/vision/CREDITOS-FONDO.txt).
+- **Construcción.** `src/geometry.ts` estima el cráneo a partir del ancho entre sienes y la distancia del entrecejo al mentón. La línea de los ojos fija la inclinación y el desplazamiento del entrecejo permite estimar el giro. Los ajustes individuales se guardan en coordenadas de la foto. La mandíbula se interpola entre sus vértices. La foto, las instrucciones de dibujo y los PNG usan el mismo sistema de coordenadas, sin redondear a píxeles de pantalla.
+- **Grafito.** `src/pencil.worker.ts` ejecuta `src/pencil.ts` fuera del hilo de interfaz, con cálculo local alternativo si falla el worker. Combina luminancia, contraste adaptado, desenfoques a varias escalas, contornos, trazos orientados y grano determinista. No genera ni sustituye facciones.
+- **Práctica y exportación.** `src/Stage.tsx` recoge presión y muestras del puntero sobre un lienzo separado. `src/studio.ts` y `src/export.ts` reutilizan un búfer al codificar las capas en serie. La transformación de gris a alfa se hace por franjas. `fflate` empaqueta PNG y guía sin enviar nada a un servidor.
+- **PWA.** `scripts/offline.mjs` calcula la revisión a partir del contenido de la compilación. El service worker precarga todos los archivos estáticos, incluidos modelo facial, segmentador, variantes WASM con y sin SIMD, fuentes, iconos y worker de dibujo. Al actualizar, las pestañas abiertas mantienen su versión hasta cerrarse. La limpieza se limita a las cachés de esta app.
+- **Privacidad y límites.** El navegador debe poder decodificar el formato. Las fotos de grupo, perfiles extremos, zonas tapadas o desenfoque pueden confundir al detector. Si no obtiene un rostro, muestra una plantilla de tres cuartos ajustable. El cráneo, el plano lateral y el nacimiento del pelo son inferencias. El recorte puede perder pelo suelto y el estudio de grafito puede conservar textura de fondos complejos. Revisa las guías antes de usarlas para una pieza definitiva.
+
+## GitHub Pages
+
+El repositorio previsto se llama `loomis-codex-astra`. La base de Vite es `/loomis-codex-astra/`. El manifiesto y la caché usan rutas relativas dentro de ese ámbito. En el repositorio de destino elige **Settings → Pages → Source → GitHub Actions**. El [flujo de publicación](.github/workflows/deploy-pages.yml) ejecuta la instalación reproducible, ESLint, Vitest y la compilación y despliega únicamente `dist/` con cada push a `main`. También admite ejecución manual. No requiere secretos de la aplicación.
+
+Las licencias de fuentes, iconos y bibliotecas distribuidas figuran en [LICENCIAS.txt](public/LICENCIAS.txt) y [la licencia de MediaPipe](public/vision/LICENSE-2.0.txt).
