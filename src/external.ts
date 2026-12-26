@@ -1,27 +1,29 @@
+import { isAvailable } from './models'
+
 export type Provider = 'openai' | 'gemini' | 'fal' | 'server'
 export type ExternalSettings = {
   provider: Provider
-  model?: 'gpt-image-1' | 'gpt-image-2.6-flare'
+  /** Modelo elegido. El puente propio usa el suyo y lo recibe vacío. */
+  model: string
   endpoint: string
   prompt: string
+  /** Espera máxima en milisegundos. */
+  timeout?: number
 }
 
 const endpoints = {
-  openai: 'https://api.openai.com/v1/images/edits',
-  gemini:
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent',
-  fal: 'https://fal.run/fal-ai/flux-pro/kontext',
+  openai: () => 'https://api.openai.com/v1/images/edits',
+  gemini: (model: string) =>
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+  fal: (model: string) => 'https://fal.run/' + model,
 }
+export const defaultTimeout = { cloud: 90_000, server: 180_000 }
 
 class SketchError extends Error {}
 
-export function validateSettings({ provider, endpoint }: ExternalSettings, secret: string) {
-  if (provider !== 'server' && !secret.trim())
-    throw new SketchError('Introduce la clave API del proveedor.')
-  if (/[^!-~]/.test(secret.trim()))
-    throw new SketchError('Revisa la clave API o el token. Evita espacios y saltos de línea.')
-  if (provider !== 'server') return
+const loopback = ['localhost', '127.0.0.1']
 
+export function validateEndpoint(endpoint: string) {
   const invalid =
     'Indica la URL completa del servidor, por ejemplo https://mi-mac.ejemplo.ts.net/sketch.'
   const address = endpoint.trim()
@@ -34,9 +36,30 @@ export function validateSettings({ provider, endpoint }: ExternalSettings, secre
   }
   if (!url.pathname.endsWith('/sketch') || url.username || url.password || /[?#]/.test(address))
     throw new SketchError('Usa una URL que termine en /sketch, sin credenciales ni parámetros.')
-  if (globalThis.location?.protocol === 'https:' && url.protocol !== 'https:')
+  if (url.protocol === 'https:') return
+  if (!loopback.includes(url.hostname))
+    throw new SketchError(
+      'Usa HTTPS para que la foto y el token no viajen sin cifrar. HTTP solo se admite hacia localhost o 127.0.0.1.',
+    )
+  if (globalThis.location?.protocol === 'https:')
     throw new SketchError(
       'Este taller usa HTTPS. Conecta el servidor también por HTTPS, por ejemplo con Tailscale Serve.',
+    )
+}
+
+export function validateSettings({ provider, endpoint, model }: ExternalSettings, secret: string) {
+  if (provider === 'server') validateEndpoint(endpoint)
+  if (!secret.trim())
+    throw new SketchError(
+      provider === 'server'
+        ? 'Introduce el token Bearer del puente. Sin token, cualquier web que visites podría usar tu equipo.'
+        : 'Introduce la clave API del proveedor.',
+    )
+  if (/[^!-~]/.test(secret.trim()))
+    throw new SketchError('Revisa la clave API o el token. Evita espacios y saltos de línea.')
+  if (provider !== 'server' && !isAvailable(provider, model))
+    throw new SketchError(
+      'Elige un modelo disponible. El identificador de Gemini empieza por gemini- y no lleva espacios.',
     )
 }
 
@@ -50,19 +73,14 @@ async function base64(photo: Blob) {
   return parts.join('')
 }
 
-async function request(
-  photo: Blob,
-  { provider, prompt, model = 'gpt-image-1' }: ExternalSettings,
-  key: string,
-) {
+async function request(photo: Blob, { provider, prompt, model }: ExternalSettings, key: string) {
   const headers = new Headers()
   if (provider === 'openai') {
     headers.set('Authorization', 'Bearer ' + key)
     const body = new FormData()
     body.set('model', model)
-    body.set('image', photo, 'retrato.png')
+    body.set('image', photo, photo.type === 'image/jpeg' ? 'retrato.jpg' : 'retrato.png')
     body.set('prompt', prompt)
-    if (model === 'gpt-image-1') body.set('input_fidelity', 'high')
     return { headers, body }
   }
   headers.set('Content-Type', 'application/json')
@@ -84,7 +102,7 @@ async function request(
       output_format: 'png',
     })
   } else {
-    if (key) headers.set('Authorization', 'Bearer ' + key)
+    headers.set('Authorization', 'Bearer ' + key)
     body = JSON.stringify({ imageBase64: data, mimeType, prompt })
   }
   return { headers, body }
@@ -152,6 +170,44 @@ type SketchResponse = {
   dataUrl?: string
 }
 
+// Una imagen 4K en PNG ronda los 20 MB. En Base64 ocupa un tercio más.
+const maxImage = 32 * 1024 * 1024
+const maxJson = Math.ceil((maxImage * 4) / 3) + 64 * 1024
+
+/** Lee la respuesta por partes y corta la descarga en cuanto supera el límite. */
+async function readBlob(response: Response, limit: number) {
+  const type = response.headers.get('Content-Type') ?? ''
+  const chunks: Uint8Array<ArrayBuffer>[] = []
+  const reader = response.body?.getReader()
+  let total = Number(response.headers.get('Content-Length')) || 0
+  let tooLarge = total > limit
+  total = 0
+  while (reader && !tooLarge) {
+    const { done, value } = await reader.read()
+    if (done) return new Blob(chunks, { type })
+    total += value.byteLength
+    tooLarge = total > limit
+    chunks.push(value)
+  }
+  void reader?.cancel().catch(() => {})
+  throw new SketchError(
+    tooLarge
+      ? 'La respuesta supera el máximo de 32 MB por imagen. Se detuvo la descarga.'
+      : invalidImage,
+  )
+}
+
+/** fal entrega los archivos desde sus propios dominios. Cualquier otro se rechaza. */
+function isFalUrl(address: string) {
+  const url = URL.canParse(address) ? new URL(address) : undefined
+  return (
+    url?.protocol === 'https:' &&
+    !url.username &&
+    !url.password &&
+    /(^|\.)fal\.(media|run|ai)$/.test(url.hostname)
+  )
+}
+
 const privacy: RequestInit = {
   cache: 'no-store',
   credentials: 'omit',
@@ -162,11 +218,15 @@ const privacy: RequestInit = {
 async function result(response: Response, provider: Provider, signal: AbortSignal) {
   checkStatus(response, provider)
   if (provider === 'server' && /^image\//i.test(response.headers.get('Content-Type') ?? ''))
-    return raster(await response.blob())
+    return raster(await readBlob(response, maxImage))
 
-  const json: SketchResponse | null = await response.json().catch(() => {
+  const text = await (await readBlob(response, maxJson)).text()
+  let json: SketchResponse | null
+  try {
+    json = JSON.parse(text)
+  } catch {
     throw new SketchError(invalidImage)
-  })
+  }
   if (!json) throw new SketchError(invalidImage)
   if (provider === 'openai') return inlineImage(json.data?.[0]?.b64_json)
   if (provider === 'server') return inlineImage(json.imageBase64 ?? json.image ?? json.dataUrl)
@@ -187,11 +247,14 @@ async function result(response: Response, provider: Provider, signal: AbortSigna
   const url = json.images?.[0]?.url
   if (typeof url !== 'string') throw new SketchError(invalidImage)
   if (/^data:/i.test(url)) return inlineImage(url)
-  if (!/^https:\/\//i.test(url)) throw new SketchError(invalidImage)
+  if (!isFalUrl(url))
+    throw new SketchError(
+      'No se recibió una imagen válida. fal.ai devolvió una dirección ajena a sus dominios y no se descargó.',
+    )
   // Una URL de entrega de fal nunca hereda el encabezado Authorization.
   const download = await fetch(url, { ...privacy, signal })
   checkStatus(download, provider)
-  return raster(await download.blob())
+  return raster(await readBlob(download, maxImage))
 }
 
 /** Una sola generación manual. El límite abarca también la descarga de fal. */
@@ -207,10 +270,11 @@ export async function generateSketch(
   const controller = new AbortController()
   const abort = () => controller.abort()
   signal.addEventListener('abort', abort, { once: true })
-  const timer = setTimeout(abort, 90_000)
+  const { provider, endpoint, model } = settings
+  const timeout = settings.timeout ?? defaultTimeout[provider === 'server' ? 'server' : 'cloud']
+  const timer = setTimeout(abort, timeout)
   try {
-    const { provider, endpoint } = settings
-    const url = provider === 'server' ? endpoint.trim() : endpoints[provider]
+    const url = provider === 'server' ? endpoint.trim() : endpoints[provider](model)
     const payload = await request(photo, settings, secret.trim())
     controller.signal.throwIfAborted()
     const response = await fetch(url, {
@@ -226,7 +290,7 @@ export async function generateSketch(
     if (signal.aborted) throw cancelled
     if (controller.signal.aborted)
       throw new SketchError(
-        'Se agotó el tiempo de espera de 90 s. Comprueba si el servicio terminó antes de repetir.',
+        `Se agotó el tiempo de espera de ${timeout / 1000} s. Comprueba si el servicio terminó antes de repetir.`,
       )
     if (error instanceof SketchError) throw error
     throw new SketchError(

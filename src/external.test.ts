@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { generateSketch, validateSettings, type ExternalSettings, type Provider } from './external'
+import { models } from './models'
 
 const prompt = 'Retrato a lápiz sobre fondo blanco'
 const key = 'clave-privada'
@@ -9,7 +10,12 @@ const png =
 const dataUrl = 'data:image/png;base64,' + png
 const photo = new Blob([Uint8Array.from(atob(png), (s) => s.charCodeAt(0))], { type: 'image/png' })
 const mock = vi.fn<typeof fetch>()
-const config = (provider: Provider): ExternalSettings => ({ provider, endpoint, prompt })
+const config = (provider: Provider): ExternalSettings => ({
+  provider,
+  model: provider === 'server' ? '' : models[provider][0].id,
+  endpoint,
+  prompt,
+})
 const generate = (provider: Provider, secret = key, signal = new AbortController().signal) =>
   generateSketch(photo, config(provider), secret, signal)
 const body = () => JSON.parse(mock.mock.calls[0][1]!.body as string)
@@ -44,7 +50,7 @@ async function checkPng(result: Blob) {
 }
 
 describe('OpenAI', () => {
-  it('envía una edición multipart de alta fidelidad y recibe el PNG en b64_json', async () => {
+  it('envía una edición multipart con el modelo vigente y recibe el PNG en b64_json', async () => {
     mock.mockResolvedValueOnce(Response.json({ data: [{ b64_json: png }] }))
     await checkPng(await generate('openai', '  ' + key + '  '))
     const headers = checkRequest('https://api.openai.com/v1/images/edits')
@@ -53,19 +59,18 @@ describe('OpenAI', () => {
     expect(headers.has('Content-Type')).toBe(false)
     const form = mock.mock.calls[0][1]!.body as FormData
     expect(form).toBeInstanceOf(FormData)
-    expect(form.get('model')).toBe('gpt-image-1')
-    expect(form.get('input_fidelity')).toBe('high')
+    expect(form.get('model')).toBe('gpt-image-2.6-flare')
+    expect(form.has('input_fidelity')).toBe(false)
     expect(form.get('prompt')).toBe(prompt)
     await checkPng(form.get('image') as File)
   })
 
-  it('solo usa el modelo alternativo si se elige y omite el parámetro antiguo', async () => {
-    mock.mockResolvedValueOnce(Response.json({ data: [{ b64_json: png }] }))
-    const settings = { ...config('openai'), model: 'gpt-image-2.6-flare' } as const
-    await checkPng(await generateSketch(photo, settings, key, new AbortController().signal))
-    const form = mock.mock.calls[0][1]!.body as FormData
-    expect(form.get('model')).toBe(settings.model)
-    expect(form.has('input_fidelity')).toBe(false)
+  it.each(['gpt-image-1', ''])('no envía la foto con el modelo retirado o vacío «%s»', async (model) => {
+    const settings = { ...config('openai'), model }
+    await expect(generateSketch(photo, settings, key, new AbortController().signal)).rejects.toThrow(
+      'modelo disponible',
+    )
+    expect(mock).not.toHaveBeenCalled()
   })
 })
 
@@ -92,6 +97,17 @@ describe('Google Gemini', () => {
       })
     },
   )
+
+  it('usa el identificador que se escriba para el relevo, sin admitir rutas', async () => {
+    mock.mockResolvedValueOnce(
+      Response.json({ candidates: [{ content: { parts: [{ inlineData: { data: png } }] } }] }),
+    )
+    const settings = { ...config('gemini'), model: 'gemini-9-prueba-image' }
+    await generateSketch(photo, settings, key, new AbortController().signal)
+    expect(mock.mock.calls[0][0]).toContain('/models/gemini-9-prueba-image:generateContent')
+    for (const model of ['gemini-x/../otro', 'gemini-a b', 'otro-modelo'])
+      expect(() => validateSettings({ ...settings, model }, key)).toThrow('modelo disponible')
+  })
 
   it('explica una respuesta que solo contiene texto', async () => {
     mock.mockResolvedValueOnce(
@@ -129,16 +145,55 @@ describe('fal.ai', () => {
     ])
   })
 
-  it('no sigue enlaces inseguros', async () => {
-    mock.mockResolvedValueOnce(Response.json({ images: [{ url: 'http://example.org/dibujo.png' }] }))
+  it.each([
+    'http://v3.fal.media/dibujo.png',
+    'https://example.org/dibujo.png',
+    'https://fal.media.example.org/dibujo.png',
+    'https://notfal.media/dibujo.png',
+    'https://usuario:clave@fal.media/dibujo.png',
+    'javascript:alert(1)',
+  ])('no descarga %s', async (url) => {
+    mock.mockResolvedValueOnce(Response.json({ images: [{ url }] }))
     await expect(generate('fal')).rejects.toThrow('imagen válida')
     expect(mock).toHaveBeenCalledTimes(1)
   })
 })
 
+describe('tamaño máximo de la respuesta', () => {
+  it('rechaza por la cabecera sin leer el cuerpo', async () => {
+    const cancel = vi.fn()
+    const stream = new ReadableStream({ cancel })
+    mock.mockResolvedValueOnce(
+      new Response(stream, {
+        headers: { 'Content-Type': 'image/png', 'Content-Length': String(33 * 1024 * 1024) },
+      }),
+    )
+    await expect(generate('server')).rejects.toThrow('32 MB')
+    expect(cancel).toHaveBeenCalled()
+  })
+
+  it('corta una descarga sin tamaño declarado al superar el límite', async () => {
+    let sent = 0
+    const cancel = vi.fn()
+    const stream = new ReadableStream({
+      pull(controller) {
+        sent++
+        controller.enqueue(new Uint8Array(1024 * 1024))
+      },
+      cancel,
+    })
+    mock
+      .mockResolvedValueOnce(Response.json({ images: [{ url: 'https://v3.fal.media/enorme.png' }] }))
+      .mockResolvedValueOnce(new Response(stream))
+    await expect(generate('fal')).rejects.toThrow('32 MB')
+    expect(cancel).toHaveBeenCalled()
+    expect(sent).toBeLessThan(40)
+  })
+})
+
 describe('Mi computadora', () => {
   it.each(['imageBase64', 'image', 'dataUrl'])(
-    'lee %s, envía JSON y admite el token Bearer',
+    'lee %s y envía JSON con el token Bearer',
     async (field) => {
       mock.mockResolvedValueOnce(Response.json({ [field]: field === 'dataUrl' ? dataUrl : png }))
       await checkPng(await generate('server'))
@@ -153,13 +208,17 @@ describe('Mi computadora', () => {
     ['image/png', png],
     ['image/jpeg', '/9j/4AAQSkZJRgABAQAAAQABAA=='],
     ['image/webp', 'UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA'],
-  ])('acepta los bytes de %s sin solicitar un token', async (type, encoded) => {
+  ])('acepta los bytes de %s', async (type, encoded) => {
     const bytes = Uint8Array.from(atob(encoded), (s) => s.charCodeAt(0))
     mock.mockResolvedValueOnce(new Response(bytes, { headers: { 'Content-Type': type } }))
-    const result = await generate('server', '')
+    const result = await generate('server')
     expect(result.type).toBe(type)
     expect(new Uint8Array(await result.arrayBuffer())).toEqual(bytes)
-    expect(checkRequest(endpoint).has('Authorization')).toBe(false)
+  })
+
+  it('exige el token antes de enviar la foto', async () => {
+    await expect(generate('server', ' ')).rejects.toThrow('token Bearer')
+    expect(mock).not.toHaveBeenCalled()
   })
 
   it('codifica una foto grande sin perder bytes entre bloques', async () => {
@@ -168,7 +227,7 @@ describe('Mi computadora', () => {
     await generateSketch(
       new Blob([bytes], { type: 'image/png' }),
       config('server'),
-      '',
+      key,
       new AbortController().signal,
     )
     expect(body().imageBase64).toBe(Buffer.from(bytes).toString('base64'))
@@ -192,13 +251,20 @@ describe('Mi computadora', () => {
     expect(mock).not.toHaveBeenCalled()
   })
 
-  it('permite HTTP en desarrollo local y evita contenido mixto en HTTPS', () => {
-    const server = { ...config('server'), endpoint: 'http://localhost:9000/sketch' }
+  it('solo permite HTTP hacia el propio equipo y evita contenido mixto en HTTPS', () => {
+    const check = (url: string) => () => validateSettings({ ...config('server'), endpoint: url }, key)
     vi.stubGlobal('location', { protocol: 'http:' })
-    expect(() => validateSettings(server, '')).not.toThrow()
+    expect(check('http://localhost:9000/sketch')).not.toThrow()
+    expect(check('http://127.0.0.1:8787/sketch')).not.toThrow()
+    for (const url of [
+      'http://192.168.1.20:8787/sketch',
+      'http://mac.local/sketch',
+      'http://localhost.example.org/sketch',
+    ])
+      expect(check(url)).toThrow('sin cifrar')
     vi.stubGlobal('location', { protocol: 'https:' })
-    expect(() => validateSettings(server, key)).toThrow('HTTPS')
-    expect(() => validateSettings(config('server'), '')).not.toThrow()
+    expect(check('http://localhost:9000/sketch')).toThrow('HTTPS')
+    expect(check(endpoint)).not.toThrow()
   })
 })
 
@@ -247,7 +313,9 @@ describe('errores y cancelación', () => {
   it('no inicia una petición ya cancelada', async () => {
     const controller = new AbortController()
     controller.abort()
-    await expect(generate('server', '', controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(generate('server', key, controller.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    })
     expect(mock).not.toHaveBeenCalled()
   })
 
@@ -284,5 +352,21 @@ describe('errores y cancelación', () => {
     await check
     expect(signal.aborted).toBe(true)
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it.each([
+    [undefined, 180],
+    [300_000, 300],
+  ])('el puente propio espera lo configurado (%s)', async (timeout, seconds) => {
+    vi.useFakeTimers()
+    mock.mockImplementationOnce(waitForAbort)
+    const settings = { ...config('server'), timeout }
+    const check = expect(
+      generateSketch(photo, settings, key, new AbortController().signal),
+    ).rejects.toThrow(`tiempo de espera de ${seconds} s`)
+    await vi.advanceTimersByTimeAsync(seconds * 1000 - 1)
+    expect(mock.mock.calls[0][1]!.signal!.aborted).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    await check
   })
 })
