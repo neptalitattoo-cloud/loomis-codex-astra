@@ -40,6 +40,8 @@
   box-sizing: border-box;
 }
 body {
+  margin: 0;
+  background: var(--bg);
   overscroll-behavior: none;
   overflow: hidden;
 }
@@ -139,6 +141,15 @@ input:focus-visible {
 }
 .wide {
   width: 100%;
+}
+.sr-only,
+.toast:not(.visible) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .mobile-only,
 .mobile-tip {
@@ -353,6 +364,8 @@ h2 {
 .studio {
   grid-area: studio;
   overflow: hidden;
+  /* A diferencia de hidden, impide que enfocar un punto desplace el lienzo. */
+  overflow: clip;
   position: relative;
   background-color: #141517;
   background-image: radial-gradient(circle, #ffffff17 0.85px, transparent 1px);
@@ -688,7 +701,7 @@ input[type='range']::-moz-range-thumb {
   width: 18px;
   height: 18px;
 }
-.toast,
+.toast.visible,
 .busy,
 .loading {
   position: fixed;
@@ -708,8 +721,22 @@ input[type='range']::-moz-range-thumb {
   padding: 10px 14px;
   gap: 10px;
 }
-.toast {
+.toast.visible {
   width: max-content;
+}
+.toast p {
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.toast.error {
+  border-color: #b5694a;
+  background: #432f28;
+}
+.toast-action {
+  color: var(--peach);
+  font-weight: 640;
+  flex-shrink: 0;
 }
 .toast .icon-button {
   height: 26px;
@@ -724,6 +751,10 @@ input[type='range']::-moz-range-thumb {
   top: 50%;
   z-index: 1;
   white-space: nowrap;
+}
+.loading.failed {
+  flex-direction: column;
+  border-color: #b5694a;
 }
 .busy {
   inset: 0;
@@ -1117,8 +1148,9 @@ kbd {
     z-index: 11;
     border-radius: 0;
   }
+  /* La barra de herramientas ocupa 64 px. Antes tapaba el borde del papel. */
   .viewport {
-    inset: 25px 20px 85px;
+    inset: 25px 20px 90px 74px;
   }
   .tools {
     left: 10px;
@@ -1150,7 +1182,7 @@ kbd {
 @media (max-width: 700px) {
   :root {
     --top: 58px;
-    --tab-bar: 50px;
+    --tab-bar: 52px;
     --panel-height: 253px;
   }
   .app:not(.focus) {
@@ -1250,7 +1282,7 @@ kbd {
     inset: 65px 16px 65px;
   }
   .app:has(.brush) .viewport {
-    top: 62px;
+    top: 70px;
   }
   .studio {
     background-size: 16px 16px;
@@ -1352,14 +1384,7 @@ kbd {
     font-size: 13px;
     min-height: 22px;
   }
-  .expanded .slider .icon-button {
-    height: 25px;
-  }
-  .expanded .slider input {
-    height: 22px;
-  }
   .expanded .wide {
-    height: 39px;
     font-size: 14px;
     margin-top: 3px;
   }
@@ -1390,13 +1415,12 @@ kbd {
     margin: 7px 0;
   }
   .align-settings .segments button {
-    height: 29px;
     font-size: 13px;
   }
   .dialog-content {
     padding: 20px;
   }
-  .toast {
+  .toast.visible {
     top: calc(var(--top) + var(--tab-bar) + 10px);
   }
   select {
@@ -1414,7 +1438,11 @@ kbd {
   :root {
     --panel-height: 227px;
     --top: 52px;
-    --tab-bar: 44px;
+    --tab-bar: 52px;
+  }
+  /* Deja más papel a la vista al corregir las guías. El panel se desplaza. */
+  .app.expanded:has(.manual) {
+    --panel-height: 264px;
   }
   .lesson {
     padding-top: 4px;
@@ -1430,7 +1458,7 @@ kbd {
     padding-block: 7px;
   }
   .viewport {
-    inset-block: 9px 61px;
+    inset-block: 9px 65px;
   }
   .tools {
     bottom: 6px;
@@ -1493,7 +1521,7 @@ kbd {
     margin-block: 1px;
   }
   .viewport {
-    inset: 12px 20px 12px 55px;
+    inset: 12px 20px 12px 70px;
   }
   .zoom {
     display: none;
@@ -1506,6 +1534,7 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+    animation: none !important;
   }
 }
 @media (max-width: 700px) and (min-height: 501px) {
@@ -1743,7 +1772,170 @@ dialog:has(.engine-panel) {
 }
 @media (max-width: 700px) and (max-height: 740px) {
   .expanded .engine-link {
-    height: 39px;
     font-size: 13px;
+  }
+}
+
+/* Token, claves y configuración del puente. */
+.engine-panel .engine-hint {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--sub);
+  margin: -4px 0 12px;
+}
+.engine-panel > .engine-hint {
+  margin: 8px 0 0;
+}
+.engine-config .warning p {
+  margin: 6px 0 0;
+  color: inherit;
+}
+.engine-config ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sub);
+}
+.engine-config code {
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.forget {
+  margin-top: 12px;
+}
+.forget svg {
+  color: var(--peach);
+}
+.dialog-locked {
+  margin: 10px 0 0;
+  font-size: 13.5px;
+}
+.dialog-locked:empty {
+  margin: 0;
+}
+
+.crash {
+  max-width: 520px;
+  margin: 12vh auto 0;
+  padding: 24px;
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+.crash button {
+  height: auto;
+  min-height: 46px;
+  padding-block: 10px;
+  white-space: normal;
+}
+
+/*
+ * Pantallas táctiles: cada control responde en al menos 44 × 44 px, el tamaño que
+ * recomienda Apple. Va al final para prevalecer sobre los ajustes por anchura.
+ */
+@media (pointer: coarse), (max-width: 900px) {
+  button {
+    position: relative;
+  }
+  /* Amplía la zona sensible de los botones pequeños sin cambiar su dibujo. */
+  button::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc(50% - 22px));
+  }
+  .primary,
+  .secondary,
+  .segments button,
+  .header-actions button,
+  .zoom-num,
+  .expanded .wide,
+  select,
+  .engine-field input,
+  .engine-field select {
+    height: 44px;
+  }
+  .tools .icon-button,
+  .zoom .icon-button,
+  .brush .icon-button,
+  .dialog-title .icon-button,
+  .property-heading .icon-button,
+  .lesson-top .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+  .steps-trigger {
+    height: 44px;
+  }
+  .lesson-top {
+    min-height: 44px;
+    flex-shrink: 0;
+  }
+  .step-actions button {
+    height: 46px;
+  }
+  .header-actions .secondary,
+  .header-actions .engine-trigger {
+    min-width: 44px;
+  }
+  .zoom,
+  .brush {
+    height: 54px;
+    max-width: calc(100% - 16px);
+  }
+  .brush input {
+    height: 44px;
+    min-width: 40px;
+  }
+  .check {
+    min-height: 44px;
+    margin-block: 0 4px;
+  }
+  summary {
+    padding-block: 13px;
+  }
+  .toast-action {
+    min-height: 44px;
+  }
+  /* El ojo ocupa las dos filas, a la izquierda del nombre y del deslizador. */
+  .slider,
+  .expanded .slider {
+    position: relative;
+    margin: 6px 0;
+  }
+  .slider:has(.icon-button) {
+    padding-left: 44px;
+  }
+  .slider > div,
+  .expanded .slider > div {
+    min-height: 24px;
+  }
+  .slider .icon-button {
+    position: absolute;
+    left: -9px;
+    top: 50%;
+    margin: 0;
+    width: 44px;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+  .slider input {
+    height: 44px;
+    margin-top: -8px;
+  }
+}
+/* Compensa los 10 px que gana la primera fila del panel. */
+@media (max-width: 700px) {
+  .lesson,
+  .expanded .lesson-top {
+    padding-top: 2px;
+  }
+  h1 {
+    margin-top: 0;
+  }
+}
+@media (max-width: 900px) and (max-height: 500px) and (orientation: landscape) {
+  .tools .icon-button {
+    height: min(44px, calc((100dvh - 90px) / 6.4));
   }
 }
