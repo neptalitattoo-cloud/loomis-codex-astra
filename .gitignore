@@ -5,4 +5,11 @@ dist/
 test-results/
 playwright-report/
 *.tsbuildinfo
+# Secretos y configuración local del Worker. Los ejemplos sí se versionan.
+.env
+.env.*
+!.env.example
+.dev.vars
+.wrangler/
+worker/wrangler.toml
 .DS_Store

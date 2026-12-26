@@ -45,5 +45,5 @@ export default defineConfig({
   plugins: [react(), contentSecurityPolicy()],
   build: { target: 'es2022' },
   server: { host: '127.0.0.1' },
-  test: { include: ['src/**/*.test.ts'] },
+  test: { include: ['src/**/*.test.ts', 'worker/src/**/*.test.ts'] },
 })
