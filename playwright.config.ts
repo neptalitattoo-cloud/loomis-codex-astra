@@ -7,7 +7,8 @@ process.env.TMPDIR = resolve('.work')
 const baseURL = 'http://127.0.0.1:4173/loomis-codex-astra/'
 const chromium = {
   browserName: 'chromium' as const,
-  ...(existsSync('/usr/bin/google-chrome') ? { channel: 'chrome' } : {}),
+  // En CI se usa siempre el Chromium que acompaña a esta versión de Playwright.
+  ...(!process.env.CI && existsSync('/usr/bin/google-chrome') ? { channel: 'chrome' } : {}),
 }
 const launcher = resolve('.work/webkit/launch.sh')
 

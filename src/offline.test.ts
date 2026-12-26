@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 
-mkdirSync('.work', { recursive: true })
-const stage = mkdtempSync('.work/test-sw-')
+const stage = mkdtempSync(join(tmpdir(), 'loomis-sw-'))
 const output = resolve(stage, 'dist')
 mkdirSync(resolve(output, 'vision'), { recursive: true })
 writeFileSync(resolve(output, 'index.html'), '<title>Loomis</title>')

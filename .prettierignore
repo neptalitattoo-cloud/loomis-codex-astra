@@ -1,0 +1,4 @@
+# Archivos originales de MediaPipe: deben coincidir byte a byte con el paquete.
+public/vision/
+# Datos generados por el detector.
+src/demo.json

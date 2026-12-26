@@ -17,18 +17,18 @@ Una PWA en español para construir un retrato con el método de Andrew Loomis. P
 
 ### Recorrido de dibujo
 
-| Paso | Qué dibujar | En qué fijarse |
-| --- | --- | --- |
-| 01 | Esfera craneal | Volumen del cráneo debajo del cabello. |
-| 02 | Ejes del rostro | Giro del eje central e inclinación de las cejas. |
-| 03 | Plano lateral | Elipse de la sien y posición de la oreja. |
-| 04 | Mandíbula | Ángulos, anchura del mentón y transición a las mejillas. |
-| 05 | Tercios faciales | Nacimiento del pelo, cejas, base de la nariz y mentón. |
-| 06 | Rasgos faciales | Ojos e iris, cejas, nariz y labios. |
-| 07 | Silueta y masas | Agrupaciones de pelo, cara y cuello. |
-| 08 | Línea limpia | Bordes esenciales y variaciones de presión. |
-| 09 | Luz y sombra | Cinco valores desde las sombras al blanco. |
-| 10 | Acabado a lápiz | Trama, semitonos, contornos y luces reservadas. |
+| Paso | Qué dibujar      | En qué fijarse                                           |
+| ---- | ---------------- | -------------------------------------------------------- |
+| 01   | Esfera craneal   | Volumen del cráneo debajo del cabello.                   |
+| 02   | Ejes del rostro  | Giro del eje central e inclinación de las cejas.         |
+| 03   | Plano lateral    | Elipse de la sien y posición de la oreja.                |
+| 04   | Mandíbula        | Ángulos, anchura del mentón y transición a las mejillas. |
+| 05   | Tercios faciales | Nacimiento del pelo, cejas, base de la nariz y mentón.   |
+| 06   | Rasgos faciales  | Ojos e iris, cejas, nariz y labios.                      |
+| 07   | Silueta y masas  | Agrupaciones de pelo, cara y cuello.                     |
+| 08   | Línea limpia     | Bordes esenciales y variaciones de presión.              |
+| 09   | Luz y sombra     | Cinco valores desde las sombras al blanco.               |
+| 10   | Acabado a lápiz  | Trama, semitonos, contornos y luces reservadas.          |
 
 Los seis primeros pasos superponen las guías al original. Puedes atenuar u ocultar los pasos anteriores. Los cuatro últimos son estudios independientes calculados con los mismos píxeles de la foto. Usa **Aislar retrato** en cualquiera de ellos para sustituir el fondo por papel blanco. El recorte es reversible y mantiene la referencia original.
 
@@ -45,12 +45,12 @@ El botón **Motor** de la barra superior, o **Motor de dibujo** en el panel de c
 
 En **Difusión IA** puedes elegir, de forma opcional:
 
-| Opción | Modelo | Credencial |
-| --- | --- | --- |
-| **OpenAI** | `gpt-image-2.6-flare` por defecto; `gpt-image-1` aparece como retirado | Clave API, enviada como `Authorization: Bearer` a `/v1/images/edits` |
-| **Google Gemini** | `gemini-2.5-flash-image` | Clave API en la cabecera `x-goog-api-key` |
-| **fal.ai** | `fal-ai/flux-pro/kontext` | Clave API, enviada como `Authorization: Key` |
-| **Mi computadora** | Tu propio puente o servidor | URL completa terminada en `/sketch` y token Bearer opcional |
+| Opción             | Modelo                                                                 | Credencial                                                           |
+| ------------------ | ---------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| **OpenAI**         | `gpt-image-2.6-flare` por defecto; `gpt-image-1` aparece como retirado | Clave API, enviada como `Authorization: Bearer` a `/v1/images/edits` |
+| **Google Gemini**  | `gemini-2.5-flash-image`                                               | Clave API en la cabecera `x-goog-api-key`                            |
+| **fal.ai**         | `fal-ai/flux-pro/kontext`                                              | Clave API, enviada como `Authorization: Key`                         |
+| **Mi computadora** | Tu propio puente o servidor                                            | URL completa terminada en `/sketch` y token Bearer opcional          |
 
 La foto solo se envía al pulsar **Generar dibujo**. Nunca ocurre al abrir una foto ni al mover un control. Puedes cancelar la generación, que tiene un límite de 90 s. El dibujo recibido se guarda en memoria para esa foto, ese proveedor y esos ajustes, así que **Usar dibujo guardado** no vuelve a enviar la foto ni gasta cuota. El resultado se convierte a gris, se le quita el tinte del papel y se alinea con la cara detectada. Después pasa por el motor de grafito para obtener los cuatro estudios 07–10, que también son los que se exportan al ZIP de Procreate. Las guías 01–06 y tus trazos no cambian. **Grafito local → Usar grafito local** recupera el dibujo local, y al abrir otra foto se vuelve al grafito local.
 
@@ -78,12 +78,12 @@ Los errores de clave o token (401/403), de cuota (429), de modelo no disponible 
 
 El ZIP incluye `GUIA.txt` y los PNG en orden de abajo arriba. Las opacidades del panel son de vista previa. Se exporta cada capa con su intensidad completa para poder ajustar la opacidad en Procreate.
 
-| Archivos | Contenido |
-| --- | --- |
-| 01 y 02 | Papel blanco y fotografía de referencia, opacos. |
-| 03 a 08 | Una guía de construcción por paso, sobre transparencia. |
-| 09 a 12 | Masas, línea, valores y grafito final, en negro con transparencia proporcional al tono. |
-| 13 | Práctica, solo si hay trazos, con las zonas borradas transparentes. |
+| Archivos | Contenido                                                                               |
+| -------- | --------------------------------------------------------------------------------------- |
+| 01 y 02  | Papel blanco y fotografía de referencia, opacos.                                        |
+| 03 a 08  | Una guía de construcción por paso, sobre transparencia.                                 |
+| 09 a 12  | Masas, línea, valores y grafito final, en negro con transparencia proporcional al tono. |
+| 13       | Práctica, solo si hay trazos, con las zonas borradas transparentes.                     |
 
 ## Ejecución y comprobaciones
 
