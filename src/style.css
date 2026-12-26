@@ -2278,6 +2278,280 @@ header {
   }
 }
 
+/* Monedas en el panel del motor. */
+.engine-panel h3 span {
+  margin-left: auto;
+  font-weight: 450;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--mute);
+}
+.engine-panel h4 {
+  margin: 14px 0 9px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--sub);
+}
+.engine-choice[aria-pressed='true'] .coin {
+  color: var(--peach);
+}
+.quality {
+  margin-bottom: 12px;
+}
+.segments.quality button {
+  flex: 1;
+  height: 44px;
+}
+.quality small {
+  font-size: 12.5px;
+  font-weight: 450;
+  color: var(--sub);
+}
+.engine-balance {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 12px;
+}
+.engine-balance .coin {
+  width: 30px;
+}
+.engine-balance p {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.engine-balance strong {
+  color: var(--text);
+}
+.engine-balance small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--sub);
+}
+.engine-config .engine-note + .engine-note {
+  margin-top: 9px;
+}
+.sandbox-note {
+  display: flex;
+  gap: 8px;
+}
+.sandbox-note svg,
+.shop-sandbox svg {
+  flex-shrink: 0;
+  width: 17px;
+  height: 17px;
+  margin-top: 1px;
+  color: var(--peach);
+}
+
+/* Tienda de monedas. */
+.shop {
+  width: min(620px, calc(100vw - 32px));
+  max-height: min(94dvh, calc(100dvh - 24px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.shop .shop-sandbox {
+  display: flex;
+  gap: 9px;
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  border: 1px dashed #846253;
+  border-radius: 10px;
+  background: #2c2522;
+  color: #ffc3a8;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.shop-balance {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.shop-balance > .coin {
+  width: 48px;
+}
+.shop-balance p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.shop-balance p span,
+.shop-balance strong {
+  display: block;
+}
+.shop-balance strong {
+  font: 560 25px/1.15 var(--serif);
+  letter-spacing: -0.6px;
+  color: var(--text);
+  white-space: nowrap;
+}
+.shop-balance ul {
+  flex: 1;
+  margin: 0 0 0 6px;
+  padding: 0 0 0 18px;
+  border-left: 1px solid #404144;
+  list-style: none;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--sub);
+}
+.shop-balance li:first-child {
+  color: var(--text);
+  font-weight: 600;
+}
+.shop-packs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 18px 0 12px;
+}
+.pack {
+  position: relative;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 74px;
+  padding: 10px 14px 10px 10px;
+  border: 1px solid #3d3e42;
+  border-radius: 13px;
+  background: #242528;
+  text-align: left;
+  white-space: normal;
+}
+.pack.recommended {
+  border-color: var(--accent);
+  background: #33291f;
+  background: color-mix(in srgb, var(--accent) 11%, #242528);
+}
+.pack-art {
+  flex-shrink: 0;
+  width: 50px;
+  height: 50px;
+  padding: 4px;
+  border-radius: 9px;
+  background: #1a1b1d;
+  color: var(--peach);
+}
+.pack-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pack-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--text);
+}
+.pack-name strong {
+  display: block;
+  font: 560 19px/1.2 var(--serif);
+  letter-spacing: -0.4px;
+}
+/* La etiqueta se apoya en el borde de la tarjeta. */
+.pack em {
+  position: absolute;
+  top: -10px;
+  right: 14px;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: #4a4b50;
+  font:
+    640 11.5px/1.45 'DM Sans',
+    sans-serif;
+  letter-spacing: 0;
+  color: var(--text);
+}
+.recommended em {
+  background: var(--accent);
+  color: #261912;
+}
+.pack-name small {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 450;
+  color: var(--sub);
+}
+.pack-price {
+  font-size: 16px;
+  font-weight: 650;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* Siempre a la vista, aunque la lista de paquetes obligue a desplazarse. */
+.shop-message {
+  position: sticky;
+  bottom: 12px;
+  z-index: 2;
+}
+.shop-message p:not(:empty) {
+  margin: 0 0 12px;
+  padding: 11px 14px;
+  border: 1px solid #55565b;
+  border-radius: 11px;
+  background: #36373b;
+  box-shadow: 0 6px 20px #0006;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+}
+.shop-message p:empty {
+  margin: 0;
+}
+.shop-history {
+  margin-top: 14px;
+}
+.shop-history ul {
+  margin: 6px 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.shop-history li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  color: #dcdcde;
+}
+.shop-history small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--mute);
+}
+.shop-history b {
+  font-variant-numeric: tabular-nums;
+}
+.shop-history .gain {
+  color: var(--peach);
+}
+@media (max-width: 700px) {
+  .shop-packs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+    margin-top: 14px;
+  }
+  .shop-balance {
+    flex-wrap: wrap;
+  }
+  .pack {
+    min-height: 68px;
+    padding-block: 8px;
+  }
+  .shop-balance ul {
+    flex-basis: 100%;
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
 /* Bienvenida. */
 .welcome {
   width: min(540px, calc(100vw - 32px));

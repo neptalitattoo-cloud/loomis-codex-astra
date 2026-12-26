@@ -1,5 +1,5 @@
 import type { Point } from './detection'
-import type { ExternalSettings } from './external'
+import type { SketchSettings } from './engines'
 import type { Adjustment } from './geometry'
 import type { Mode, Opacity, Stroke } from './studio'
 
@@ -10,7 +10,7 @@ import type { Mode, Opacity, Stroke } from './studio'
 export type Binary = { type: string; bytes: ArrayBuffer }
 export type SavedPhoto =
   { demo: true } | { demo: false; image: Binary; points: Point[]; automatic: boolean }
-export type SavedSketch = { settings: ExternalSettings; image: Binary }
+export type SavedSketch = { settings: SketchSettings; image: Binary }
 export type SavedView = {
   step: number
   mode: Mode

@@ -16,7 +16,7 @@ const webkit = {
   launchOptions: { executablePath: existsSync(launcher) ? launcher : undefined },
 }
 const touch = { isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
-const sameEverywhere = ['**/external.spec.ts', '**/export.spec.ts']
+const sameEverywhere = ['**/external.spec.ts', '**/export.spec.ts', '**/stores.spec.ts']
 
 export default defineConfig({
   testDir: './tests',
@@ -36,8 +36,8 @@ export default defineConfig({
     { name: 'desktop', use: { ...chromium, viewport: { width: 1440, height: 900 } } },
     { name: 'movil', use: { ...chromium, ...touch, viewport: { width: 390, height: 844 } } },
     { name: 'ipad', use: { ...webkit, ...touch, viewport: { width: 1024, height: 768 } } },
-    // Mismos motores en otras formas de pantalla. Los proveedores y el contenido de
-    // las capas no dependen del tamaño y ya se prueban arriba.
+    // Mismos motores en otras formas de pantalla. Los proveedores, las monedas y el
+    // contenido de las capas no dependen del tamaño y ya se prueban arriba.
     {
       name: 'ipad-vertical',
       testIgnore: sameEverywhere,

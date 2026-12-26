@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   CircleCheck,
+  FlaskConical,
   Laptop,
   LoaderCircle,
   PencilLine,
@@ -13,6 +14,19 @@ import {
   WandSparkles,
   Zap,
 } from 'lucide-react'
+import {
+  BillingError,
+  coinsText,
+  costs,
+  isSandbox,
+  newRequestId,
+  qualities,
+  withCoins,
+  worth,
+  type BillingAdapter,
+  type Quality,
+} from './billing'
+import { Coin } from './Coin'
 import {
   changeOptions,
   engineNames,
@@ -27,9 +41,10 @@ import {
   type Drawing,
   type Engine,
   type Options,
+  type Origin,
 } from './engines'
-import type { Provider } from './external'
 import { models, retirementNotice } from './models'
+import { isNativeApp } from './offline'
 import type { Project } from './studio'
 
 const providers = [
@@ -42,13 +57,18 @@ const providers = [
 interface Props {
   project: Project
   active: Engine
-  preferences: Map<Provider, Options>
+  preferences: Map<Origin, Options>
+  billing: BillingAdapter
+  /** Sin valor mientras se consulta. */
+  balance?: number
+  openShop: () => void
   apply: (drawing?: Drawing) => void
-  /** Avisa de que hay una petición en curso, para que el diálogo no se cierre. */
-  onBusy: (busy: boolean) => void
+  /** Motivo por el que el diálogo no se puede cerrar. Sin motivo, no hay nada en curso. */
+  onBusy: (reason?: string) => void
 }
 
-export function EnginePanel({ project, active, preferences, apply, onBusy }: Props) {
+export function EnginePanel(props: Props) {
+  const { project, active, preferences, billing, balance = 0, openShop, apply, onBusy } = props
   const [selected, setSelected] = useState(active)
   const [error, setError] = useState('')
   const [progress, setProgress] = useState('')
@@ -58,14 +78,19 @@ export function EnginePanel({ project, active, preferences, apply, onBusy }: Pro
   const feedback = useRef<HTMLParagraphElement>(null)
   const local = selected === 'local'
   const server = selected === 'server'
+  const coins = selected === 'coins'
+  const cloud = local || server || coins ? undefined : selected
   const [options, setOptions] = useState(() =>
     local ? undefined : (preferences.get(selected) ?? readOptions(selected)),
   )
   const settings = !local && options && settingsFor(selected, options)
   const cached = settings && hasSketch(project.source, settings)
-  const catalogue = local || server ? [] : models[selected]
-  const custom = selected === 'gemini' && !catalogue.some(({ id }) => id === options?.model)
-  const retirement = local || server || !options ? '' : retirementNotice(selected, options.model)
+  const catalogue = cloud ? models[cloud] : []
+  const custom = cloud === 'gemini' && !catalogue.some(({ id }) => id === options?.model)
+  const retirement = cloud && options ? retirementNotice(cloud, options.model) : ''
+  /** Con clave o equipo propios, la app no cobra nada. Un dibujo guardado tampoco se repite. */
+  const cost = coins && options && !cached ? costs[options.model as Quality] : 0
+  const short = cost > balance
 
   // Al desmontar el panel se cancela la petición. Mientras genera, el diálogo solo
   // se cierra con «Cancelar».
@@ -81,8 +106,10 @@ export function EnginePanel({ project, active, preferences, apply, onBusy }: Pro
     setOptions(engine === 'local' ? undefined : (preferences.get(engine) ?? readOptions(engine)))
   }
 
-  function fail(e: unknown, fallback: string) {
-    setError(e instanceof Error && !(e instanceof DOMException) ? e.message : fallback)
+  function fail(e: unknown, fallback: string, note = '') {
+    // Los errores del propio navegador llegan en inglés y sin una solución.
+    const technical = e instanceof DOMException || e instanceof TypeError
+    setError((e instanceof Error && !technical ? e.message : fallback) + note)
   }
 
   function edit(patch: Partial<Options>) {
@@ -120,8 +147,14 @@ export function EnginePanel({ project, active, preferences, apply, onBusy }: Pro
     request.current?.abort()
     request.current = null
     setProgress('')
-    onBusy(false)
-    setError('Generación cancelada. Si el servicio ya recibió la foto, podría completarla y cobrarla.')
+    onBusy()
+    setError(
+      cached
+        ? 'Se canceló la recuperación. El dibujo sigue guardado.'
+        : coins
+          ? 'Generación cancelada. Tus monedas han vuelto al saldo.'
+          : 'Generación cancelada. Si el servicio ya recibió la foto, podría completarla y cobrarla.',
+    )
   }
 
   async function generate() {
@@ -130,21 +163,40 @@ export function EnginePanel({ project, active, preferences, apply, onBusy }: Pro
     request.current = controller
     setError('')
     const wait = server ? options.timeout / 1000 : 90
-    setProgress(cached ? 'Recuperando el dibujo…' : `Generando dibujo… Hasta ${wait} s.`)
-    onBusy(true)
-    try {
-      const drawing = await makeDrawing(project, settings, options.secret, controller.signal, () =>
+    setProgress(
+      cached
+        ? 'Recuperando el dibujo…'
+        : coins
+          ? 'Simulando la respuesta de la IA…'
+          : `Generando dibujo… Hasta ${wait} s.`,
+    )
+    onBusy(
+      cached
+        ? 'El dibujo se está recuperando. Espera un momento o pulsa Cancelar.'
+        : 'La generación sigue en curso. Pulsa Cancelar si quieres detenerla; ' +
+            (coins ? 'tus monedas volverán al saldo.' : 'el servicio podría cobrarla igualmente.'),
+    )
+    const draw = () =>
+      makeDrawing(project, settings, options.secret, controller.signal, () =>
         setProgress('Alineando el retrato y preparando las capas…'),
       )
+    try {
+      const charge = { requestId: newRequestId(), coins: cost, detail: 'Dibujo IA ' + options.model }
+      const drawing = await (cost ? withCoins(billing, charge, draw) : draw())
       if (!controller.signal.aborted) apply(drawing)
     } catch (e) {
       if (!controller.signal.aborted)
-        fail(e, 'No se pudo preparar el dibujo. Revisa la imagen y vuelve a intentarlo.')
+        fail(
+          e,
+          'No se pudo preparar el dibujo. Revisa la imagen y vuelve a intentarlo.',
+          // Los avisos del monedero ya explican qué ha pasado con las monedas.
+          cost && !(e instanceof BillingError) ? ' Tus monedas han vuelto al saldo.' : '',
+        )
     } finally {
       if (request.current === controller) {
         request.current = null
         setProgress('')
-        onBusy(false)
+        onBusy()
       }
     }
   }
@@ -161,29 +213,95 @@ export function EnginePanel({ project, active, preferences, apply, onBusy }: Pro
           <PencilLine />
           <span>
             Grafito local
-            <small>Sin conexión · Sin clave</small>
+            <small>Siempre gratis · Sin conexión</small>
           </span>
           {local && <CircleCheck />}
         </button>
-        <h3>Difusión IA</h3>
-        <div className="engine-grid">
-          {providers.map(([id, name, Icon]) => (
-            <button
-              key={id}
-              className="engine-choice"
-              aria-pressed={selected === id}
-              onClick={() => select(id)}
-            >
-              <Icon />
-              {name}
-            </button>
-          ))}
-        </div>
+        <h3>
+          Difusión IA <span>Opcional · Mayores de 18 años</span>
+        </h3>
+        <button
+          aria-label="IA con monedas"
+          aria-pressed={coins}
+          className="engine-choice local-choice"
+          onClick={() => select('coins')}
+        >
+          <Coin />
+          <span>
+            Con monedas
+            <small>
+              {qualities.map((quality) => `${quality}: ${coinsText(costs[quality])}`).join(' · ')}
+            </small>
+          </span>
+          {coins && <CircleCheck />}
+        </button>
+        {/* Las tiendas no admiten claves ni equipos propios: ahí la IA va solo con monedas. */}
+        {!isNativeApp() && (
+          <>
+            <h4>Con tu propia clave · Avanzado</h4>
+            <div className="engine-grid">
+              {providers.map(([id, name, Icon]) => (
+                <button
+                  key={id}
+                  className="engine-choice"
+                  aria-pressed={selected === id}
+                  onClick={() => select(id)}
+                >
+                  <Icon />
+                  {name}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {local || !options ? (
           <p className="engine-note">
-            Con grafito local, la foto se queda en este dispositivo. Cambiar de motor solo afecta a los
-            estudios 07–10. Tus guías y trazos se conservan.
+            Con grafito local, la foto se queda en este dispositivo y nunca gastas monedas. Cambiar de
+            motor solo afecta a los estudios 07–10. Tus guías y trazos se conservan.
           </p>
+        ) : coins ? (
+          <div className="engine-config">
+            <div className="segments quality" role="group" aria-label="Calidad del dibujo">
+              {qualities.map((quality) => (
+                <button
+                  key={quality}
+                  aria-pressed={options.model === quality}
+                  onClick={() => edit({ model: quality })}
+                >
+                  {quality}
+                  <small>{coinsText(costs[quality])}</small>
+                </button>
+              ))}
+            </div>
+            <div className="engine-balance">
+              <Coin />
+              <p role="status">
+                Tienes <strong>{coinsText(balance)}</strong>
+                {cost > 0 && (
+                  <small>
+                    Cuesta {cost} (≈ {worth(cost)})
+                  </small>
+                )}
+              </p>
+              <button className="secondary" onClick={openShop}>
+                Tienda
+              </button>
+            </div>
+            {isSandbox(billing) && (
+              <p className="engine-note sandbox-note">
+                <FlaskConical />
+                <span>
+                  Modo sandbox: el cobro y la respuesta de la IA se simulan en tu dispositivo. Tu foto no
+                  se envía.
+                </span>
+              </p>
+            )}
+            <p className="engine-note">
+              {cached
+                ? 'Este dibujo está guardado. Puedes volver a usarlo sin gastar monedas.'
+                : 'Si falla o lo cancelas, las monedas vuelven a tu saldo.'}
+            </p>
+          </div>
         ) : (
           <div className="engine-config">
             {server ? (
@@ -375,10 +493,15 @@ export function EnginePanel({ project, active, preferences, apply, onBusy }: Pro
           {active === 'local' ? <PencilLine /> : <Check />}
           {active === 'local' ? 'Ver acabado a lápiz' : 'Usar grafito local'}
         </button>
+      ) : short ? (
+        <button className="primary wide" onClick={openShop}>
+          <Coin />
+          Conseguir monedas
+        </button>
       ) : (
         <button className="primary wide" onClick={generate}>
           {cached ? <ShieldCheck /> : <WandSparkles />}
-          {cached ? 'Usar dibujo guardado' : 'Generar dibujo'}
+          {cached ? 'Usar dibujo guardado' : 'Generar dibujo' + (cost ? ' · ' + coinsText(cost) : '')}
         </button>
       )}
     </div>

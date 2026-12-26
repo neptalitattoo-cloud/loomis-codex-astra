@@ -17,14 +17,24 @@ import {
   X,
 } from 'lucide-react'
 import { useStableActions, type DialogName } from './actions'
+import { coinsText, createBilling } from './billing'
 import { context2d } from './canvas'
+import { Coin } from './Coin'
 import { IconButton, Inspector, Steps } from './Controls'
 import { Dialog } from './Dialog'
 import { EnginePanel } from './EnginePanel'
-import { engineNames, makeDrawing, type Drawing, type Options } from './engines'
-import type { Provider } from './external'
+import {
+  engineNames,
+  makeDrawing,
+  readOptions,
+  type Drawing,
+  type Options,
+  type Origin,
+} from './engines'
 import { onboardingSeen, rememberOnboarding } from './onboarding'
+import { ShopDialog } from './ShopDialog'
 import { Stage } from './Stage'
+import { useWallet } from './useWallet'
 import { Welcome } from './Welcome'
 import { defaults } from './geometry'
 import { guideCount, steps } from './lessons'
@@ -65,6 +75,7 @@ type Notice = {
 }
 
 const store = createStore()
+const billing = createBilling()
 const savedWork = () => withTimeout(store.load(), 3000).catch(() => undefined)
 
 function App() {
@@ -80,8 +91,11 @@ function App() {
   const [folded, setFolded] = useState({ lesson: false, practice: true, adjust: false })
   const [dragging, setDragging] = useState(false)
   const [dialog, setDialog] = useState<DialogName>()
+  /** La tienda puede abrirse encima de otro diálogo, que conserva su estado. */
+  const [shop, setShop] = useState(false)
   const [welcome, setWelcome] = useState(() => !onboardingSeen())
-  const [generating, setGenerating] = useState(false)
+  /** Motivo por el que no se puede cerrar el motor mientras genera. */
+  const [generating, setGenerating] = useState<string>()
   const [busy, setBusy] = useState('')
   const [notice, setNotice] = useState<Notice>()
   const [ready, setReady] = useState(false)
@@ -93,7 +107,8 @@ function App() {
   const stepsOpener = useRef<HTMLElement | null>(null)
   /** Carga en curso. Al empezar otra, la anterior se cancela y no puede aplicar nada. */
   const loading = useRef<AbortController | null>(null)
-  const [preferences] = useState(() => new Map<Provider, Options>())
+  const [preferences] = useState(() => new Map<Origin, Options>())
+  const wallet = useWallet(billing)
   const [autosave] = useState(() =>
     createAutosave<Session>(async (state) => {
       const snapshot = await snapshotOf(state)
@@ -155,6 +170,9 @@ function App() {
         say('No se detectó un rostro. Usa Ajustar guías para colocar la plantilla.')
       else if (upload) say('Rostro detectado · 478 puntos')
       const sketch = restored?.saved.sketch
+      // El panel del motor se abrirá en la calidad del dibujo recuperado, que ya está pagado.
+      if (sketch?.settings.provider === 'coins')
+        preferences.set('coins', { ...readOptions('coins'), model: sketch.settings.model })
       if (restored && hasWork({ ...emptySession, ...restored.saved, project: current }))
         say('Recuperado tu último trabajo', {
           label: 'Empezar de nuevo',
@@ -369,7 +387,8 @@ function App() {
     if (drawing) {
       dispatch({ type: 'drawing', source: project.source, drawing })
       const { provider } = drawing.sketch.settings
-      say('Dibujo de ' + engineNames[provider] + ' aplicado a los estudios 07–10')
+      const origin = provider === 'coins' ? 'Dibujo de prueba' : 'Dibujo de ' + engineNames[provider]
+      say(origin + ' aplicado a los estudios 07–10')
     } else if (engine !== 'local') {
       dispatch({ type: 'local' })
       say('Grafito local restaurado')
@@ -412,7 +431,7 @@ function App() {
   })
   useEffect(() => {
     const hotkey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || dialog || welcome || busy) return
+      if (e.defaultPrevented || dialog || shop || welcome || busy) return
       if (['INPUT', 'SELECT'].includes((e.target as Element)?.tagName)) return
       const key = e.key.toLowerCase()
       if (e.key === 'Escape') {
@@ -481,6 +500,18 @@ function App() {
         </div>
         <div className="header-actions">
           <button
+            className="secondary wallet"
+            aria-label={
+              (wallet.balance === undefined ? 'Monedero' : `Monedero: ${coinsText(wallet.balance)}`) +
+              '. Abrir la tienda'
+            }
+            title="Monedero y tienda de monedas"
+            onClick={() => setShop(true)}
+          >
+            <Coin />
+            <span>{(wallet.balance ?? 0) > 999 ? '999+' : (wallet.balance ?? '–')}</span>
+          </button>
+          <button
             className={'secondary engine-trigger' + (engine !== 'local' ? ' external' : '')}
             aria-label="Motor de dibujo"
             title={'Motor de dibujo · ' + name}
@@ -543,11 +574,7 @@ function App() {
         <Dialog
           key={dialog}
           close={() => setDialog(undefined)}
-          locked={
-            generating
-              ? 'La generación sigue en curso. Pulsa Cancelar si quieres detenerla; el servicio podría cobrarla igualmente.'
-              : undefined
-          }
+          locked={generating}
           title={titles[dialog] + (dialog === 'tip' ? ' ' + (step + 1) : '')}
         >
           {dialog === 'photo' && (
@@ -671,6 +698,9 @@ function App() {
               project={project}
               active={engine}
               preferences={preferences}
+              billing={billing}
+              balance={wallet.balance}
+              openShop={() => setShop(true)}
               apply={applyEngine}
               onBusy={setGenerating}
             />
@@ -789,6 +819,7 @@ function App() {
           )}
         </Dialog>
       )}
+      {shop && <ShopDialog billing={billing} wallet={wallet} close={() => setShop(false)} />}
       {welcome && (
         <Welcome
           close={(end) => {
