@@ -1248,7 +1248,7 @@ kbd {
     height: 16px;
   }
   .viewport {
-    inset: 16px 16px 66px;
+    inset: 14px 16px 72px;
   }
   .tools {
     flex-direction: row;
@@ -1407,9 +1407,6 @@ kbd {
   .expanded .tip {
     display: none;
   }
-  .app.expanded:has(.manual) {
-    --panel-height: 305px;
-  }
   .align-settings p {
     font-size: 13px;
     margin: 7px 0;
@@ -1436,13 +1433,9 @@ kbd {
 }
 @media (max-width: 700px) and (max-height: 740px) {
   :root {
-    --panel-height: 227px;
-    --top: 52px;
-    --tab-bar: 52px;
-  }
-  /* Deja más papel a la vista al corregir las guías. El panel se desplaza. */
-  .app.expanded:has(.manual) {
-    --panel-height: 264px;
+    --panel-height: 200px;
+    --top: 50px;
+    --tab-bar: 50px;
   }
   .lesson {
     padding-top: 4px;
@@ -1458,10 +1451,10 @@ kbd {
     padding-block: 7px;
   }
   .viewport {
-    inset-block: 9px 65px;
+    inset-block: 9px 68px;
   }
   .tools {
-    bottom: 6px;
+    bottom: 7px;
   }
   .tools .icon-button {
     height: 36px;
@@ -1535,14 +1528,6 @@ kbd {
   * {
     transition: none !important;
     animation: none !important;
-  }
-}
-@media (max-width: 700px) and (min-height: 501px) {
-  .header-actions {
-    grid-area: 1 / 2;
-  }
-  .modes {
-    grid-area: 2 / 1 / 3 / 3;
   }
 }
 .pin {
@@ -1937,5 +1922,331 @@ dialog:has(.engine-panel) {
 @media (max-width: 900px) and (max-height: 500px) and (orientation: landscape) {
   .tools .icon-button {
     height: min(44px, calc((100dvh - 90px) / 6.4));
+  }
+}
+
+@media (max-width: 1190px) {
+  .header-actions .engine-trigger,
+  .header-actions .photo-trigger {
+    width: 44px;
+    padding: 0;
+  }
+  .header-actions .engine-trigger span,
+  .header-actions .photo-trigger span {
+    display: none;
+  }
+}
+header {
+  column-gap: 10px;
+}
+@media (min-width: 701px) and (max-width: 900px) {
+  .header-actions {
+    gap: 6px;
+  }
+  .segments.modes button {
+    padding-inline: 9px;
+  }
+}
+@media (min-width: 701px) and (max-width: 767px) {
+  .header-actions .export-trigger {
+    width: 44px;
+    padding: 0;
+  }
+  .export-trigger span {
+    display: none;
+  }
+}
+/* Móvil vertical: arriba, la marca, el saldo y Exportar; debajo, las vistas, el motor y la foto. */
+@media (max-width: 700px) and (min-height: 501px) {
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 8px;
+  }
+  .header-actions {
+    display: contents;
+  }
+  .brand-group {
+    flex: 1;
+  }
+  .export-trigger {
+    order: 2;
+  }
+  .modes {
+    order: 3;
+    flex: 1 0 calc(100% - 104px);
+    align-self: center;
+    max-width: none;
+    width: auto;
+    margin: 0;
+  }
+  .engine-trigger {
+    order: 4;
+  }
+  .photo-trigger {
+    order: 5;
+  }
+  .modes button {
+    gap: 6px;
+    padding: 0 4px;
+  }
+}
+
+/* Pantallas de 320 px, o con el texto del sistema ampliado. */
+@media (max-width: 359px) {
+  .header-actions .export-trigger {
+    width: 44px;
+    padding: 0;
+  }
+  .export-trigger span,
+  .modes svg {
+    display: none;
+  }
+}
+
+/*
+ * Móvil vertical: el panel inferior se pliega a una fila y cede el resto al papel. Al
+ * corregir guías, el lienzo llega hasta abajo y el panel flota encima. Así puede
+ * apartarse durante el arrastre sin que la foto cambie de sitio ni de tamaño.
+ */
+.lesson-top .fold {
+  display: none;
+}
+@media (max-width: 700px) and (min-height: 501px) {
+  .lesson-top .fold {
+    display: inline-flex;
+  }
+  .lesson-top .toggle {
+    margin: 0 0 0 auto;
+  }
+  .align-settings p span {
+    display: none;
+  }
+  .app.folded:not(.expanded) {
+    --panel-height: 62px;
+  }
+  .folded:not(.expanded) aside {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+  }
+  .folded:not(.expanded) .inspector-scroll {
+    overflow: hidden;
+  }
+  .folded:not(.expanded) .lesson {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0;
+  }
+  .folded:not(.expanded) .lesson-top {
+    display: contents;
+  }
+  .folded:not(.expanded) .lesson-top .fold {
+    order: 1;
+    margin: 0;
+  }
+  .folded:not(.expanded) .steps-trigger {
+    letter-spacing: 0;
+    font-size: 13px;
+  }
+  .folded:not(.expanded) h1 {
+    flex: 1;
+    min-width: 0;
+    margin: 0 0 0 6px;
+    overflow: hidden;
+    font-size: 17px;
+    letter-spacing: -0.4px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .folded:not(.expanded) .steps-trigger span,
+  .folded:not(.expanded) .lesson-top .toggle,
+  .folded:not(.expanded) .lesson > p,
+  .app.folded:not(.expanded) .mobile-tip {
+    display: none;
+  }
+  .folded:not(.expanded) .step-actions {
+    gap: 6px;
+    padding: 0;
+  }
+  .folded:not(.expanded) .step-actions button {
+    width: 46px;
+    height: 44px;
+    padding: 0;
+  }
+  .folded:not(.expanded) .step-actions .primary span,
+  .manual .done span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .app.expanded:has(.manual) {
+    --panel-height: 194px;
+  }
+  .app.expanded.folded:has(.manual) {
+    --panel-height: 88px;
+  }
+  .app:not(.focus):has(.manual) .studio {
+    grid-row: 2 / 4;
+  }
+  .app:not(.focus):has(.manual) .viewport {
+    bottom: calc(var(--panel-height) + 68px);
+  }
+  .app:not(.focus):has(.manual) .tools {
+    bottom: calc(var(--panel-height) + 7px);
+    transition: opacity 0.18s;
+  }
+  .manual {
+    transition:
+      transform 0.18s ease-out,
+      opacity 0.18s;
+  }
+  .dragging .manual {
+    transform: translateY(100%);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .dragging .tools {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .expanded .manual .inspector-scroll {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+    align-content: start;
+    align-items: center;
+    column-gap: 4px;
+    padding: 9px 12px 0;
+  }
+  .expanded .manual .lesson,
+  .expanded .manual .lesson-top,
+  .expanded .manual .properties,
+  .expanded .manual .property-heading,
+  .expanded .manual .align-settings {
+    display: contents;
+  }
+  .manual .steps-trigger,
+  .manual .lesson-top .toggle,
+  .manual .property-heading h2 {
+    display: none;
+  }
+  .manual .align-settings .segments {
+    grid-area: 1 / 1;
+    padding: 3px;
+  }
+  .manual .align-settings .segments button {
+    padding: 0;
+    height: 38px;
+  }
+  .manual .property-heading .icon-button {
+    grid-area: 1 / 2;
+    margin: 0;
+  }
+  .manual .lesson-top .fold {
+    grid-area: 1 / 3;
+    margin: 0;
+  }
+  .expanded .manual .done {
+    grid-area: 1 / 4;
+    width: 48px;
+    margin: 0;
+    padding: 0;
+    border-color: transparent;
+    background: var(--accent);
+    color: #261912;
+  }
+  .manual .align-settings p,
+  .align-sliders {
+    grid-area: 2 / 1 / 3 / 5;
+  }
+  .manual .align-settings p {
+    margin: 5px 0 0;
+    font-size: 12.5px;
+    text-align: center;
+  }
+  .align-sliders {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+  }
+  .expanded:not(.folded) .manual .align-settings p,
+  .folded .align-sliders {
+    display: none;
+  }
+}
+/* En pantallas bajas, el consejo sube a la primera fila: debajo le quitaría 30 px al papel. */
+@media (max-width: 700px) and (min-height: 501px) and (max-height: 740px) {
+  aside {
+    position: relative;
+  }
+  .app:not(.expanded) .mobile-tip {
+    position: absolute;
+    top: 2px;
+    right: 102px;
+    margin: 0;
+    height: 44px;
+  }
+}
+
+/* Tableta en vertical: el papel ocupa todo el ancho y el panel pasa abajo, en dos columnas. */
+@media (min-width: 701px) and (max-width: 1100px) and (min-height: 900px) and (orientation: portrait) {
+  .app:not(.focus) {
+    grid-template-areas: 'head head' 'nav studio' 'nav detail';
+    grid-template-columns: var(--side) minmax(0, 1fr);
+    grid-template-rows: calc(var(--top) + env(safe-area-inset-top)) minmax(0, 1fr) 288px;
+  }
+  aside {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / repeat(2, minmax(0, 1fr));
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+  .inspector-scroll {
+    display: contents;
+  }
+  .lesson {
+    grid-area: 1 / 1;
+    overflow: auto;
+    padding: 12px 26px 0;
+  }
+  .lesson .tip {
+    display: none;
+  }
+  .lesson .mobile-tip {
+    display: inline-flex;
+    height: 40px;
+    color: var(--peach);
+  }
+  .step-actions {
+    grid-area: 2 / 1;
+    border-top: 0;
+    padding: 10px 26px 20px;
+  }
+  .properties {
+    grid-area: 1 / 2 / 3 / 3;
+    overflow: auto;
+    margin: 0;
+    padding: 16px 26px;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  .align-sliders {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+  }
+  .app:not(.focus):has(.manual) {
+    grid-template-rows: calc(var(--top) + env(safe-area-inset-top)) minmax(0, 1fr) 358px;
+  }
+}
+@media (min-width: 701px) and (max-width: 900px) and (min-height: 900px) and (orientation: portrait) {
+  .app:not(.focus) {
+    grid-template-areas: 'head' 'studio' 'detail';
+    grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -42,6 +42,18 @@ describe('sesión de trabajo', () => {
     expect(reduce(state, { type: 'open', project: next })).toEqual({ ...emptySession, project: next })
   })
 
+  it('la primera foto respeta la vista elegida mientras cargaba', () => {
+    const state = reduce(emptySession, { type: 'set', patch: { mode: 'Lápiz', grid: true } })
+    const first = project('demo')
+    expect(reduce(state, { type: 'open', project: first })).toMatchObject({ mode: 'Lápiz', grid: true })
+    // Lo recuperado de la visita anterior prevalece.
+    const saved: Partial<Session> = { mode: 'Foto', step: 3 }
+    expect(reduce(state, { type: 'open', project: first, saved })).toMatchObject({
+      mode: 'Foto',
+      step: 3,
+    })
+  })
+
   it('un resultado tardío de otra foto no cambia nada', () => {
     const old = project('una').source
     const state = opened('dos')

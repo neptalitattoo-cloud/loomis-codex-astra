@@ -19,6 +19,10 @@ export type Actions = {
   open: (dialog: DialogName) => void
   showSteps: (visible: boolean) => void
   toggleControls: () => void
+  /** Pliega o despliega el panel inferior del móvil. */
+  toggleFold: () => void
+  /** Mientras se arrastra una guía, el panel se aparta. */
+  setDragging: (dragging: boolean) => void
   toggleFocus: () => void
 }
 

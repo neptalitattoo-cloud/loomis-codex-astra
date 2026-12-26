@@ -8,8 +8,10 @@ import {
 } from 'react'
 import {
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   CircleHelp,
   Eye,
   EyeOff,
@@ -93,7 +95,7 @@ export function Slider({
   )
 }
 
-function Preview({ i, studies }: { i: number; studies?: PencilStudies }) {
+export function Preview({ i, studies }: { i: number; studies?: PencilStudies }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const data = studies?.[studyKeys[i - guideCount]]
   useLayoutEffect(() => {
@@ -221,6 +223,8 @@ interface InspectorProps {
   session: Session
   tool: Tool
   expanded: boolean
+  /** Panel reducido a una fila. Solo cambia algo en el móvil. */
+  folded: boolean
   drawing: boolean
   actions: Actions
 }
@@ -229,6 +233,7 @@ export const Inspector = memo(function Inspector({
   session,
   tool,
   expanded,
+  folded,
   drawing,
   actions,
 }: InspectorProps) {
@@ -269,17 +274,28 @@ export const Inspector = memo(function Inspector({
               aria-controls="recorrido"
             >
               <ListOrdered size={19} />
-              Paso {number(step)} / {steps.length}
+              <span>Paso</span> {number(step)} / {steps.length}
             </button>
             <div className="eyebrow desktop-only">Paso {number(step)}</div>
             <IconButton
               label={expanded ? 'Cerrar controles' : 'Controles de capas'}
-              className="mobile-only"
+              className="mobile-only toggle"
               aria-expanded={expanded}
               onClick={actions.toggleControls}
             >
               {expanded ? <X /> : <SlidersHorizontal />}
             </IconButton>
+            {/* En Puntos no hay deslizadores que desplegar. */}
+            {(adjusting ? tool !== 'pins' : !expanded) && (
+              <IconButton
+                label={folded ? 'Desplegar panel' : 'Plegar panel'}
+                className="mobile-only fold"
+                aria-expanded={!folded}
+                onClick={actions.toggleFold}
+              >
+                {folded ? <ChevronUp /> : <ChevronDown />}
+              </IconButton>
+            )}
           </div>
           <h1>{lesson.title}</h1>
           <p>{lesson.instruction}</p>
@@ -322,15 +338,17 @@ export const Inspector = memo(function Inspector({
               </div>
               {tool === 'pins' ? (
                 <p>
-                  Arrastra cada punto blanco para corregir su posición, o selecciónalo con Tab y usa las
-                  flechas. Amplía con dos dedos para afinar.
+                  Arrastra los puntos. Amplía con dos dedos para afinar.
+                  <span> Con teclado, llega a cada punto con Tab y muévelo con las flechas.</span>
                 </p>
               ) : (
-                <>
-                  <p>
-                    Arrastra sobre la foto para mover{' '}
-                    {tool === 'align' ? 'todas las guías.' : 'el centro de la esfera.'}
-                  </p>
+                <p>
+                  Arrastra sobre la foto para mover{' '}
+                  {tool === 'align' ? 'todas las guías.' : 'el centro de la esfera.'}
+                </p>
+              )}
+              {tool !== 'pins' && (
+                <div className="align-sliders">
                   {/* Alternativa al arrastre, también para teclado. Porcentaje del tamaño de la foto. */}
                   <Slider
                     name="Posición horizontal"
@@ -379,11 +397,11 @@ export const Inspector = memo(function Inspector({
                       onChange={(v) => set({ adjust: { ...adjust, radius: v / 100 } })}
                     />
                   )}
-                </>
+                </div>
               )}
-              <button className="secondary wide" onClick={() => changeTool('hand')}>
+              <button className="secondary wide done" onClick={() => changeTool('hand')}>
                 <Check />
-                Listo
+                <span>Listo</span>
               </button>
             </div>
           ) : (
@@ -442,7 +460,7 @@ export const Inspector = memo(function Inspector({
           className="primary"
           onClick={() => (last ? actions.open('export') : actions.selectStep(step + 1))}
         >
-          {last ? 'Exportar capas' : 'Siguiente'}
+          <span>{last ? 'Exportar capas' : 'Siguiente'}</span>
           {last ? <PanelsTopLeft /> : <ChevronRight />}
         </button>
       </div>

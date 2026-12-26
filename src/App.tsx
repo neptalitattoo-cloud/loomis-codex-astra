@@ -74,6 +74,9 @@ function App() {
   const [focus, setFocus] = useState(false)
   const [showSteps, setShowSteps] = useState(false)
   const [expanded, setExpanded] = useState(false)
+  /** Panel del móvil: cada actividad recuerda si se plegó. Al practicar, lo que importa es el papel. */
+  const [folded, setFolded] = useState({ lesson: false, practice: true, adjust: false })
+  const [dragging, setDragging] = useState(false)
   const [dialog, setDialog] = useState<DialogName>()
   const [generating, setGenerating] = useState(false)
   const [busy, setBusy] = useState('')
@@ -96,6 +99,8 @@ function App() {
   )
   const drawing = mode === 'Lápiz' || (mode === 'Guías' && step >= guideCount)
   const manual = tool === 'align' || tool === 'sphere' || tool === 'pins'
+  const activity = manual ? 'adjust' : tool === 'hand' ? 'lesson' : 'practice'
+  const compact = tool === 'pins' || folded[activity]
 
   const say = (text: string, action?: Notice['action']) => setNotice({ text, action })
   const warn = (text: string, action?: Notice['action']) => setNotice({ text, action, error: true })
@@ -398,6 +403,8 @@ function App() {
       if (manual) changeTool('hand')
       setExpanded(!expanded)
     },
+    toggleFold: () => setFolded({ ...folded, [activity]: !compact }),
+    setDragging,
     toggleFocus: () => setFocus(!focus),
   })
   useEffect(() => {
@@ -429,7 +436,17 @@ function App() {
     return () => window.removeEventListener('keydown', hotkey)
   })
   return (
-    <main className={'app' + (focus ? ' focus' : '') + (expanded ? ' expanded' : '')}>
+    <main
+      className={[
+        'app',
+        focus && 'focus',
+        expanded && 'expanded',
+        compact && 'folded',
+        dragging && 'dragging',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
       {/* Anuncia el paso sin depender del panel, que se recrea al avanzar. */}
       <p className="sr-only" role="status">
         {`Paso ${step + 1} de ${steps.length}: ${steps[step].title}`}
@@ -470,12 +487,17 @@ function App() {
             <WandSparkles />
             <span>Motor</span>
           </button>
-          <button className="secondary" aria-label="Nueva foto" onClick={() => openDialog('photo')}>
+          <button
+            className="secondary photo-trigger"
+            aria-label="Nueva foto"
+            title="Nueva foto"
+            onClick={() => openDialog('photo')}
+          >
             <ImagePlus />
             <span>Nueva foto</span>
           </button>
           <button
-            className="primary"
+            className="primary export-trigger"
             aria-label="Exportar"
             onClick={() => openDialog('export')}
             disabled={!project}
@@ -493,7 +515,7 @@ function App() {
       </nav>
       <Stage {...{ session, tool, size, focus, fit, actions }} covered={showSteps} />
       <aside className={manual ? 'manual' : ''} inert={showSteps}>
-        <Inspector {...{ session, tool, expanded, drawing, actions }} />
+        <Inspector {...{ session, tool, expanded, folded: compact, drawing, actions }} />
       </aside>
       <div className={'toast' + (notice ? ' visible' : '') + (notice?.error ? ' error' : '')}>
         <p role="status">{notice?.text}</p>

@@ -77,6 +77,38 @@ export function sample(page: Page, ink = false) {
       return { orange, black, opaque, hash }
     })
 }
+/** Botones, campos y deslizadores visibles que no responden en 44 × 44 px. */
+export function small(page: Page) {
+  return page.evaluate(() => {
+    const scope = document.querySelector('dialog[open]') ?? document.body
+    const failures: string[] = []
+    for (const element of scope.querySelectorAll('button, select, summary, input, label.check')) {
+      if (!(element instanceof HTMLElement) || element.closest('[inert]')) continue
+      if (element.matches('[type=checkbox], .pin, .scrim, :disabled')) continue
+      element.scrollIntoView({ block: 'center' })
+      const { x, y, width, height } = element.getBoundingClientRect()
+      if (!width || !height) continue
+      const [cx, cy] = [x + width / 2, y + height / 2]
+      // Prueba los cuatro extremos de un cuadrado de 44 px centrado en el control.
+      const misses = [
+        [-21, 0],
+        [21, 0],
+        [0, -21],
+        [0, 21],
+      ].filter(([dx, dy]) => {
+        const [px, py] = [cx + dx, cy + dy]
+        if (px < 0 || py < 0 || px >= innerWidth || py >= innerHeight) return false
+        const hit = document.elementFromPoint(px, py)
+        return !hit || !(element.contains(hit) || hit.contains(element.closest('label')))
+      })
+      if (misses.length)
+        failures.push(
+          `${element.getAttribute('aria-label') ?? element.textContent} ${width | 0}×${height | 0} ${JSON.stringify(misses)}`,
+        )
+    }
+    return failures
+  })
+}
 /** El retrato de la demo como archivo propio, para que pase por el detector. */
 export async function upload(page: Page, width = 700) {
   const buffer = await sharp('public/retrato.jpg').resize(width).png().toBuffer()

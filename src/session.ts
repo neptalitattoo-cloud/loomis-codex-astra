@@ -68,7 +68,8 @@ export function reduce(session: Session, action: Action): Session {
   if ('source' in action && action.source !== project?.source) return session
   switch (action.type) {
     case 'open':
-      return { ...emptySession, ...action.saved, project: action.project }
+      // En la primera carga se respeta la vista o el paso elegidos mientras se esperaba.
+      return { ...(project ? emptySession : session), ...action.saved, project: action.project }
     case 'set':
       return { ...session, ...action.patch }
     case 'face':

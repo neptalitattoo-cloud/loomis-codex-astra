@@ -62,6 +62,8 @@ type Gesture = {
   dist?: number
   stroke?: Stroke
   pin?: string
+  /** Se ha movido lo bastante como para no ser un toque. */
+  dragged?: boolean
 }
 const midpoint = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 const arrows: Record<string, [number, number]> = {
@@ -173,6 +175,12 @@ export const Stage = memo(function Stage(props: StageProps) {
       ...(pen && posture(e, mirror)),
     }
   }
+  /** Otro contacto toma el control: el gesto en curso se abandona sin dejar rastro. */
+  function abandon() {
+    if (active.current?.stroke) redraw()
+    if (active.current?.dragged) actions.setDragging(false)
+    active.current = null
+  }
   function down(e: ReactPointerEvent<HTMLDivElement>) {
     if (!project || e.button !== 0 || !base.current || !ink.current) return
     const now = performance.now()
@@ -180,9 +188,8 @@ export const Stage = memo(function Stage(props: StageProps) {
     if (e.pointerType === 'pen') {
       palm.current.touchdown(e.pointerId, now)
       // La palma pudo llegar antes. Se retira su marca y deja de contar como dedo.
-      if (active.current?.stroke) redraw()
+      abandon()
       fingers.clear()
-      active.current = null
     } else if (e.pointerType === 'touch' && palm.current.ignoresTouch(now)) return
     try {
       e.currentTarget.setPointerCapture(e.pointerId)
@@ -192,7 +199,7 @@ export const Stage = memo(function Stage(props: StageProps) {
     const start = { x: e.clientX, y: e.clientY }
     fingers.set(e.pointerId, start)
     if (fingers.size > 1) {
-      if (active.current?.stroke) redraw()
+      abandon()
       const [a, b] = [...fingers.values()]
       active.current = { start: midpoint(a, b), view, adjust, dist: Math.max(distance(a, b), 5) }
       return
@@ -239,6 +246,10 @@ export const Stage = memo(function Stage(props: StageProps) {
       else gesture.stroke.points.push(point(e.nativeEvent))
       paintStroke(context2d(ink.current!), gesture.stroke, last)
     } else if (adjusting) {
+      if (!gesture.dragged && distance(gesture.start, pos) > 4 && (tool !== 'pins' || gesture.pin)) {
+        gesture.dragged = true
+        actions.setDragging(true)
+      }
       const scale = width / base.current.getBoundingClientRect().width
       const dx = (pos.x - gesture.start.x) * scale * (mirror ? -1 : 1)
       const dy = (pos.y - gesture.start.y) * scale
@@ -257,6 +268,7 @@ export const Stage = memo(function Stage(props: StageProps) {
     palm.current.release(e.pointerId, performance.now())
     if (!pointers.current.delete(e.pointerId)) return
     const gesture = active.current
+    if (gesture?.dragged) actions.setDragging(false)
     if (gesture && !gesture.dist && tool === 'hand' && e.type === 'pointerup') {
       const position = { x: e.clientX, y: e.clientY }
       const time = performance.now()
