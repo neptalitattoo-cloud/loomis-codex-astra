@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Page, type Request, type Route } from '@playwright/test'
+import type { Page, Request, Route } from '@playwright/test'
 import { unzipSync } from 'fflate'
 import sharp from 'sharp'
+import { button, expect, test } from './helpers'
 
 // El papel tiene una ligera dominante de color y un tamaño distinto al del lienzo.
 // Permite detectar una respuesta pegada encima de la foto sin convertirla a grafito.
@@ -34,10 +35,10 @@ type Provider = keyof typeof endpoints
 // Estas pruebas solo simulan proveedores y no comprueban el modo sin conexión.
 test.use({ serviceWorkers: 'block' })
 
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Motor de dibujo' })
 const secret = (page: Page) => page.getByLabel('Clave API', { exact: true })
 const remember = (page: Page) => page.getByRole('checkbox', { name: 'Recordar en este dispositivo' })
+const token = (page: Page) => page.getByLabel('Token Bearer (obligatorio)', { exact: true })
 const stored = (page: Page) => page.evaluate(() => JSON.stringify(localStorage))
 
 async function open(page: Page) {
@@ -178,12 +179,18 @@ for (const provider of Object.keys(endpoints) as Provider[]) {
     if (provider === 'Mi computadora') {
       await page.getByLabel('URL del servidor', { exact: true }).fill(server)
       await shot(page, info.project.name, 'server')
-      await page.getByLabel('Token Bearer (opcional)', { exact: true }).fill(key)
+      // Sin token no se envía nada.
+      await button(page, 'Generar dibujo').click()
+      await expect(page.getByRole('alert')).toContainText('Introduce el token Bearer')
+      expect(calls).toHaveLength(0)
+      await token(page).fill(key)
     } else {
       if (provider === 'Google Gemini') await shot(page, info.project.name, 'gemini')
       await secret(page).fill(key)
     }
-    if (provider === 'OpenAI') await page.getByLabel('Modelo de OpenAI').selectOption('gpt-image-1')
+    if (provider === 'OpenAI') await expect(dialog(page)).not.toContainText('gpt-image-1')
+    if (provider === 'Google Gemini')
+      await expect(dialog(page)).toContainText('a partir del 15 de marzo de 2027')
     await page.getByLabel('Indicaciones adicionales', { exact: true }).fill('Trazo suave')
     expect(await stored(page)).not.toContain(key)
     expect(calls).toHaveLength(0)
@@ -196,7 +203,7 @@ for (const provider of Object.keys(endpoints) as Provider[]) {
     expect(request.method()).toBe('POST')
     if (provider === 'OpenAI') {
       expect(request.headers()['content-type']).toContain('multipart/form-data')
-      expect(request.postDataBuffer()?.includes(Buffer.from('gpt-image-1'))).toBe(true)
+      expect(request.postDataBuffer()?.includes(Buffer.from('gpt-image-2.6-flare'))).toBe(true)
     }
     if (provider === 'Google Gemini') {
       expect(request.headers()['x-goog-api-key']).toBe(key)
@@ -206,8 +213,17 @@ for (const provider of Object.keys(endpoints) as Provider[]) {
     }
     if (provider === 'Mi computadora') {
       const { mimeType, imageBase64, prompt } = request.postDataJSON()
-      expect(mimeType).toBe('image/png')
-      expect(imageBase64).toMatch(/^iVBOR/)
+      expect(mimeType).toBe('image/jpeg')
+      const photo = Buffer.from(imageBase64, 'base64')
+      const { format, exif, width, height } = await sharp(photo).metadata()
+      expect({ format, exif, width, height }).toEqual({
+        format: 'jpeg',
+        exif: undefined,
+        width: guide.width,
+        height: guide.height,
+      })
+      // La demo pesaba 1,5 MB en PNG.
+      expect(photo.length).toBeLessThan(600_000)
       expect(prompt).toContain('Trazo suave')
     }
 
@@ -234,11 +250,12 @@ for (const provider of Object.keys(endpoints) as Provider[]) {
     expect(await sample(page)).toEqual(local)
     await open(page)
     await button(page, provider).click()
-    if (provider === 'OpenAI') {
-      const model = page.getByLabel('Modelo de OpenAI')
-      await model.selectOption('gpt-image-2.6-flare')
+    if (provider === 'Google Gemini') {
+      const model = page.getByLabel('Modelo de Gemini')
+      await model.selectOption({ label: 'Otro modelo' })
+      await page.getByLabel('Identificador del modelo').fill('gemini-9-prueba-image')
       await expect(button(page, 'Generar dibujo')).toBeVisible()
-      await model.selectOption('gpt-image-1')
+      await model.selectOption('gemini-2.5-flash-image')
     }
     await button(page, 'Usar dibujo guardado').click()
     await expect(dialog(page)).toHaveCount(0, { timeout: 30000 })
@@ -286,13 +303,49 @@ test('recordar es opcional, se limita al proveedor y se puede revocar', async ({
   expect(await stored(page)).not.toContain(key)
   await button(page, 'Mi computadora').click()
   const endpoint = page.getByLabel('URL del servidor', { exact: true })
-  const token = page.getByLabel('Token Bearer (opcional)', { exact: true })
   await endpoint.fill(server)
-  await token.fill(key)
+  await token(page).fill(key)
   await endpoint.fill('https://otro.tailnet.test/sketch')
-  await expect(token).toHaveValue('')
+  await expect(token(page)).toHaveValue('')
   expect(await stored(page)).not.toContain(key)
+  // Con «Recordar» y sin token también se conserva la dirección.
+  await remember(page).check()
+  await expect(page.getByText('no habrá claves en el dispositivo')).toBeVisible()
+  await page.reload()
+  await open(page)
+  await button(page, 'Mi computadora').click()
+  await expect(endpoint).toHaveValue('https://otro.tailnet.test/sketch')
+  await token(page).fill(key)
+  expect(await stored(page)).toContain(key)
+  await button(page, 'Grafito local').click()
+  await button(page, 'Borrar todas las claves guardadas').click()
+  expect(await stored(page)).toBe('{}')
+  await expect(button(page, 'Borrar todas las claves guardadas')).toHaveCount(0)
+  await button(page, 'Mi computadora').click()
+  await expect(endpoint).toHaveValue('')
+  await expect(token(page)).toHaveValue('')
   expect(calls).toHaveLength(0)
+})
+
+test('publicado en github.io avisa de que el dominio es compartido', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'El WebKit de este entorno no tiene TLS')
+  const site = 'https://neptalitattoo-cloud.github.io'
+  await page.route(site + '/**', (route) => {
+    const path = new URL(route.request().url()).pathname.replace('/loomis-codex-astra/', '')
+    return route.fulfill({ path: 'dist/' + (path || 'index.html') })
+  })
+  await page.goto(site + '/loomis-codex-astra/')
+  await page.locator('.thumb canvas').first().waitFor({ state: 'attached' })
+  await open(page)
+  await button(page, 'Mi computadora').click()
+  await page.getByText('Conectar mi MacBook Air').click()
+  await expect(dialog(page)).toContainText('Access-Control-Allow-Origin: ' + site + ', exacto')
+  await button(page, 'Google Gemini').click()
+  await secret(page).fill('clave')
+  await expect(page.getByText('Este dominio es compartido')).toHaveCount(0)
+  await remember(page).check()
+  await expect(page.getByText('Este dominio es compartido')).toBeVisible()
+  await expect(dialog(page)).toContainText('puede leerla')
 })
 
 test('avisa de una clave rechazada y permite abortar el reintento sin perder el grafito', async ({
@@ -327,6 +380,13 @@ test('avisa de una clave rechazada y permite abortar el reintento sin perder el 
   try {
     await button(page, 'Generar dibujo').click()
     await expect.poll(() => calls.length).toBe(2)
+    // Ni el fondo, ni la X, ni insistir con Escape detienen una petición de pago.
+    await page.mouse.click(3, 3)
+    await expect(dialog(page)).toContainText('Pulsa Cancelar si quieres detenerla')
+    await button(page, 'Cerrar').click()
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Escape')
+    await expect(dialog(page)).toBeVisible()
+    await expect(dialog(page)).toContainText('Generando dibujo')
     await button(page, 'Cancelar').click()
     await expect(button(page, 'Generar dibujo')).toBeEnabled()
   } finally {

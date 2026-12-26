@@ -128,6 +128,24 @@ export function construction(points: Point[], adjustment: Adjustment = defaults)
 }
 
 export type Geometry = ReturnType<typeof construction>
+
+/** Nombre de cada marcador, visto sobre la foto sin espejo. */
+export const pinNames: Record<string, string> = {
+  9: 'Entrecejo',
+  2: 'Base de la nariz',
+  152: 'Mentón',
+  cut: 'Plano lateral',
+  hair: 'Nacimiento del pelo',
+  127: 'Sien izquierda',
+  356: 'Sien derecha',
+  172: 'Ángulo izquierdo de la mandíbula',
+  397: 'Ángulo derecho de la mandíbula',
+  105: 'Ceja izquierda',
+  334: 'Ceja derecha',
+  468: 'Ojo izquierdo',
+  473: 'Ojo derecho',
+  13: 'Boca',
+}
 export function handles(g: Geometry, step: number) {
   const keys =
     ['', '9 2 152', 'cut', jawNodes.join(' '), 'hair 9 2 152', features.map((ids) => ids[0]).join(' ')][

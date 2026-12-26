@@ -1,3 +1,4 @@
+import { context2d } from './canvas'
 import { detectFace, type Point } from './detection'
 import { construction, demoPoints, drawGuide, template, defaults, type Adjustment } from './geometry'
 import { guideCount, steps, studyKeys } from './lessons'
@@ -11,6 +12,8 @@ export type Project = {
   points: Point[]
   demo: boolean
   automatic: boolean
+  /** El detector no pudo cargarse. No significa que falte un rostro en la foto. */
+  detectorFailed?: boolean
   studies?: PencilStudies
   isolated?: boolean
 }
@@ -18,7 +21,7 @@ export type Opacity = { photo: number; guide: number; study: number; ink: number
 export const opacityDefault: Opacity = { photo: 82, guide: 100, study: 100, ink: 100 }
 export const initialView = { zoom: 1, x: 0, y: 0 }
 export type View = typeof initialView
-export type InkPoint = Point & { pressure: number }
+export type InkPoint = Point & { pressure: number; tilt?: number; azimuth?: number }
 export type Stroke = { points: InkPoint[]; width: number; erase: boolean }
 
 export function canvasOf({ width, height }: Pick<HTMLCanvasElement, 'width' | 'height'>, white = false) {
@@ -26,14 +29,15 @@ export function canvasOf({ width, height }: Pick<HTMLCanvasElement, 'width' | 'h
   result.width = width
   result.height = height
   if (white) {
-    const ctx = result.getContext('2d')!
+    const ctx = context2d(result)
     ctx.fillStyle = '#fff'
     ctx.fillRect(0, 0, width, height)
   }
   return result
 }
 
-export async function openPhoto(file?: File): Promise<Project> {
+/** Dibuja la imagen sobre papel blanco, reducida a un máximo de 1700 px por lado. */
+export async function readPhoto(file?: Blob): Promise<HTMLCanvasElement> {
   const image = new Image()
   const url = file ? URL.createObjectURL(file) : import.meta.env.BASE_URL + 'retrato.jpg'
   try {
@@ -49,17 +53,36 @@ export async function openPhoto(file?: File): Promise<Project> {
       },
       true,
     )
-    source.getContext('2d')!.drawImage(image, 0, 0, source.width, source.height)
-    const points = file ? await detectFace(source).catch(() => null) : demoPoints
-    return {
-      source,
-      demo: !file,
-      points: points ?? template(source.width, source.height),
-      automatic: !!points,
-    }
+    const ctx = context2d(source)
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(image, 0, 0, source.width, source.height)
+    return source
   } finally {
     if (file) URL.revokeObjectURL(url)
   }
+}
+
+/** Distingue una foto sin rostro de un detector que no se pudo descargar o iniciar. */
+export async function locateFace(source: HTMLCanvasElement) {
+  let detectorFailed = false
+  const points = await detectFace(source).catch(() => {
+    detectorFailed = true
+    return null
+  })
+  return {
+    points: points ?? template(source.width, source.height),
+    automatic: !!points,
+    detectorFailed,
+  }
+}
+
+export async function openPhoto(file?: Blob, signal?: AbortSignal): Promise<Project> {
+  const source = await readPhoto(file)
+  signal?.throwIfAborted()
+  if (!file) return { source, demo: true, points: demoPoints, automatic: true }
+  const face = await locateFace(source)
+  signal?.throwIfAborted()
+  return { source, demo: false, ...face }
 }
 
 export async function studiesFor(
@@ -70,7 +93,7 @@ export async function studiesFor(
   signal?.throwIfAborted()
   const data = isolated
     ? await (await import('./isolate')).isolate(source)
-    : source.getContext('2d')!.getImageData(0, 0, source.width, source.height)
+    : context2d(source).getImageData(0, 0, source.width, source.height)
   signal?.throwIfAborted()
   try {
     return await new Promise<PencilStudies>((resolve, reject) => {
@@ -116,7 +139,7 @@ export function paintBase(
   adjust: Adjustment,
   showHistory: boolean,
 ) {
-  const ctx = canvas.getContext('2d')!
+  const ctx = context2d(canvas)
   const { source, studies, points } = project
   const { width, height } = source
   if (canvas.width !== width || canvas.height !== height) {
@@ -146,6 +169,14 @@ export function paintBase(
   }
 }
 
+/** Con la mina de costado, el trazo se ensancha al cruzar la dirección en que se apoya. */
+function spread(a: InkPoint, b: InkPoint) {
+  const tilt = ((a.tilt ?? 0) + (b.tilt ?? 0)) / 2
+  if (!tilt || a === b) return 1
+  const direction = Math.atan2(b.y - a.y, b.x - a.x)
+  return 1 + 5 * tilt * (b.azimuth === undefined ? 1 : Math.abs(Math.sin(direction - b.azimuth)))
+}
+
 export function paintStroke(ctx: CanvasRenderingContext2D, stroke: Stroke, start = 0) {
   ctx.save()
   ctx.lineCap = ctx.lineJoin = 'round'
@@ -154,7 +185,8 @@ export function paintStroke(ctx: CanvasRenderingContext2D, stroke: Stroke, start
   for (let i = start; i < stroke.points.length; i++) {
     const a = stroke.points[i - 1] ?? stroke.points[0]
     const b = stroke.points[i]
-    ctx.lineWidth = stroke.width * (stroke.erase ? 1 : 0.24 + (1.52 * (a.pressure + b.pressure)) / 2)
+    ctx.lineWidth =
+      stroke.width * (stroke.erase ? 1 : (0.24 + (1.52 * (a.pressure + b.pressure)) / 2) * spread(a, b))
     ctx.beginPath()
     ctx.moveTo(a.x, a.y)
     ctx.lineTo(b.x + 0.001, b.y)
@@ -168,7 +200,7 @@ export function paintStroke(ctx: CanvasRenderingContext2D, stroke: Stroke, start
 export function assemble(project: Project, adjust: Adjustment = defaults, strokes: Stroke[] = []) {
   const { source, points, studies } = project
   const canvas = canvasOf(source)
-  const ctx = canvas.getContext('2d')!
+  const ctx = context2d(canvas)
   const { width, height } = canvas
   const g = construction(points, adjust)
   const layers: Layer[] = [

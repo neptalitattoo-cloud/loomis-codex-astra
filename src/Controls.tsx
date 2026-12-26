@@ -1,4 +1,5 @@
 import {
+  memo,
   useLayoutEffect,
   useRef,
   type ButtonHTMLAttributes,
@@ -7,8 +8,10 @@ import {
 } from 'react'
 import {
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   CircleHelp,
   Eye,
   EyeOff,
@@ -21,10 +24,14 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react'
+import type { Actions } from './actions'
+import { context2d } from './canvas'
+import { engineNames } from './engines'
 import { guideCount, steps, studyKeys } from './lessons'
-import type { Opacity, Project, Tool } from './studio'
+import type { PencilStudies } from './pencil'
+import type { Session } from './session'
+import type { Opacity, Tool } from './studio'
 import { canvasOf, opacityDefault } from './studio'
-import { defaults, type Adjustment } from './geometry'
 
 export const number = (i: number) => String(i + 1).padStart(2, '0')
 
@@ -88,14 +95,14 @@ export function Slider({
   )
 }
 
-function Preview({ i, project }: { i: number; project?: Project }) {
+export function Preview({ i, studies }: { i: number; studies?: PencilStudies }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  const data = project?.studies?.[studyKeys[i - guideCount]]
+  const data = studies?.[studyKeys[i - guideCount]]
   useLayoutEffect(() => {
     if (!ref.current || !data) return
     const c = canvasOf(data)
-    c.getContext('2d')!.putImageData(data, 0, 0)
-    const ctx = ref.current.getContext('2d')!
+    context2d(c).putImageData(data, 0, 0)
+    const ctx = context2d(ref.current)
     const s = Math.min(data.width, data.height)
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(c, (data.width - s) * 0.5, (data.height - s) * 0.34, s, s, 0, 0, 120, 120)
@@ -152,19 +159,13 @@ function Preview({ i, project }: { i: number; project?: Project }) {
   )
 }
 
-export function Steps({
-  step,
-  project,
-  select,
-  help,
-  close,
-}: {
+interface StepsProps {
   step: number
-  project?: Project
-  select: (i: number) => void
-  help: () => void
-  close: () => void
-}) {
+  studies?: PencilStudies
+  actions: Actions
+}
+
+export const Steps = memo(function Steps({ step, studies, actions }: StepsProps) {
   const list = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const row = list.current?.children[step] as HTMLElement | undefined
@@ -182,7 +183,11 @@ export function Steps({
           <span>
             <b>{number(step)}</b> / {steps.length}
           </span>
-          <IconButton label="Cerrar recorrido" className="mobile-only" onClick={close}>
+          <IconButton
+            label="Cerrar recorrido"
+            className="mobile-only"
+            onClick={() => actions.showSteps(false)}
+          >
             <X />
           </IconButton>
         </div>
@@ -194,75 +199,48 @@ export function Steps({
         {steps.map((s, i) => (
           <button
             key={i}
-            onClick={() => select(i)}
+            onClick={() => actions.selectStep(i)}
             aria-current={step === i ? 'step' : undefined}
             aria-label={number(i) + ' ' + s.title}
           >
             <span className="thumb">
-              <Preview i={i} project={project} />
+              <Preview i={i} studies={studies} />
             </span>
             <span className="index">{number(i)}</span>
             <span>{s.title}</span>
           </button>
         ))}
       </div>
-      <button className="help" onClick={help}>
+      <button className="help" onClick={() => actions.open('help')}>
         <CircleHelp size={18} />
         <span>Ayuda y atajos</span>
       </button>
     </>
   )
-}
+})
 
 interface InspectorProps {
-  step: number
+  session: Session
   tool: Tool
-  changeTool: (t: Tool) => void
-  adjust: Adjustment
-  setAdjust: (value: Adjustment) => void
-  opacity: Opacity
-  setOpacity: (o: Opacity) => void
-  project?: Project
-  ink: boolean
-  select: (i: number) => void
-  onExport: () => void
-  onIsolate: () => void
-  onEngine: () => void
-  engineName: string
-  history: boolean
-  setHistory: (value: boolean) => void
-  showSteps: () => void
-  onTip: () => void
-  showControls: () => void
   expanded: boolean
+  /** Panel reducido a una fila. Solo cambia algo en el móvil. */
+  folded: boolean
   drawing: boolean
-  photoMode: boolean
+  actions: Actions
 }
 
-export function Inspector({
-  step,
+export const Inspector = memo(function Inspector({
+  session,
   tool,
-  changeTool,
-  adjust,
-  setAdjust,
-  opacity,
-  setOpacity,
-  project,
-  ink,
-  select,
-  onExport,
-  onIsolate,
-  onEngine,
-  engineName,
-  history,
-  setHistory,
-  showSteps,
-  onTip,
-  showControls,
   expanded,
+  folded,
   drawing,
-  photoMode,
+  actions,
 }: InspectorProps) {
+  const { step, adjust, opacity, project, history } = session
+  const { changeTool, set } = actions
+  const photoMode = session.mode === 'Foto'
+  const { width = 1, height = 1 } = project?.source ?? {}
   const values = useRef({ ...opacityDefault })
   const adjusting = tool === 'align' || tool === 'sphere' || tool === 'pins'
   const lesson = steps[step]
@@ -271,7 +249,7 @@ export function Inspector({
     const value = opacity[key]
     const update = (v: number) => {
       if (v) values.current[key] = v
-      setOpacity({ ...opacity, [key]: v })
+      set({ opacity: { ...opacity, [key]: v } })
     }
     return (
       <Slider name={name} value={value} onChange={update}>
@@ -287,28 +265,41 @@ export function Inspector({
   return (
     <>
       <div className="inspector-scroll" key={step}>
-        <div className="lesson" aria-live="polite">
+        <div className="lesson">
           <div className="lesson-top">
             <button
               className="mobile-only steps-trigger"
-              onClick={showSteps}
+              onClick={() => actions.showSteps(true)}
               aria-label="Abrir recorrido"
+              aria-controls="recorrido"
             >
               <ListOrdered size={19} />
-              Paso {number(step)} / {steps.length}
+              <span>Paso</span> {number(step)} / {steps.length}
             </button>
             <div className="eyebrow desktop-only">Paso {number(step)}</div>
             <IconButton
               label={expanded ? 'Cerrar controles' : 'Controles de capas'}
-              className="mobile-only"
-              onClick={showControls}
+              className="mobile-only toggle"
+              aria-expanded={expanded}
+              onClick={actions.toggleControls}
             >
               {expanded ? <X /> : <SlidersHorizontal />}
             </IconButton>
+            {/* En Puntos no hay deslizadores que desplegar. */}
+            {(adjusting ? tool !== 'pins' : !expanded) && (
+              <IconButton
+                label={folded ? 'Desplegar panel' : 'Plegar panel'}
+                className="mobile-only fold"
+                aria-expanded={!folded}
+                onClick={actions.toggleFold}
+              >
+                {folded ? <ChevronUp /> : <ChevronDown />}
+              </IconButton>
+            )}
           </div>
           <h1>{lesson.title}</h1>
           <p>{lesson.instruction}</p>
-          <button className="mobile-tip" onClick={onTip}>
+          <button className="mobile-tip" onClick={() => actions.open('tip')}>
             <Lightbulb />
             Ver consejo
           </button>
@@ -325,7 +316,7 @@ export function Inspector({
             <h2>{adjusting ? 'Ajustar guías' : 'Capas'}</h2>
             <IconButton
               label={adjusting ? 'Restablecer ajustes' : 'Restablecer opacidades'}
-              onClick={() => (adjusting ? setAdjust(defaults) : setOpacity(opacityDefault))}
+              onClick={() => (adjusting ? actions.resetAdjust() : set({ opacity: opacityDefault }))}
             >
               <RotateCcw />
             </IconButton>
@@ -347,14 +338,38 @@ export function Inspector({
               </div>
               {tool === 'pins' ? (
                 <p>
-                  Arrastra cada punto blanco para corregir su posición. Amplía con dos dedos para afinar.
+                  Arrastra los puntos. Amplía con dos dedos para afinar.
+                  <span> Con teclado, llega a cada punto con Tab y muévelo con las flechas.</span>
                 </p>
               ) : (
-                <>
-                  <p>
-                    Arrastra sobre la foto para mover{' '}
-                    {tool === 'align' ? 'todas las guías.' : 'el centro de la esfera.'}
-                  </p>
+                <p>
+                  Arrastra sobre la foto para mover{' '}
+                  {tool === 'align' ? 'todas las guías.' : 'el centro de la esfera.'}
+                </p>
+              )}
+              {tool !== 'pins' && (
+                <div className="align-sliders">
+                  {/* Alternativa al arrastre, también para teclado. Porcentaje del tamaño de la foto. */}
+                  <Slider
+                    name="Posición horizontal"
+                    min={-50}
+                    value={Math.round((100 * (tool === 'align' ? adjust.x : adjust.cx)) / width)}
+                    max={50}
+                    onChange={(v) => {
+                      const offset = (v / 100) * width
+                      set({ adjust: { ...adjust, [tool === 'align' ? 'x' : 'cx']: offset } })
+                    }}
+                  />
+                  <Slider
+                    name="Posición vertical"
+                    min={-50}
+                    value={Math.round((100 * (tool === 'align' ? adjust.y : adjust.cy)) / height)}
+                    max={50}
+                    onChange={(v) => {
+                      const offset = (v / 100) * height
+                      set({ adjust: { ...adjust, [tool === 'align' ? 'y' : 'cy']: offset } })
+                    }}
+                  />
                   {tool === 'align' ? (
                     <>
                       <Slider
@@ -362,7 +377,7 @@ export function Inspector({
                         min={20}
                         max={240}
                         value={Math.round(100 * adjust.scale)}
-                        onChange={(v) => setAdjust({ ...adjust, scale: v / 100 })}
+                        onChange={(v) => set({ adjust: { ...adjust, scale: v / 100 } })}
                       />
                       <Slider
                         name="Rotación"
@@ -370,7 +385,7 @@ export function Inspector({
                         suffix="°"
                         min={-90}
                         max={90}
-                        onChange={(v) => setAdjust({ ...adjust, angle: v })}
+                        onChange={(v) => set({ adjust: { ...adjust, angle: v } })}
                       />
                     </>
                   ) : (
@@ -379,14 +394,14 @@ export function Inspector({
                       min={50}
                       max={180}
                       value={Math.round(100 * adjust.radius)}
-                      onChange={(v) => setAdjust({ ...adjust, radius: v / 100 })}
+                      onChange={(v) => set({ adjust: { ...adjust, radius: v / 100 } })}
                     />
                   )}
-                </>
+                </div>
               )}
-              <button className="secondary wide" onClick={() => changeTool('hand')}>
+              <button className="secondary wide done" onClick={() => changeTool('hand')}>
                 <Check />
-                Listo
+                <span>Listo</span>
               </button>
             </div>
           ) : (
@@ -398,13 +413,13 @@ export function Inspector({
               ) : drawing ? (
                 <>
                   {slider('study', 'Dibujo')}
-                  <button className="secondary wide" onClick={onIsolate}>
+                  <button className="secondary wide" disabled={!session.local} onClick={actions.isolate}>
                     <ScanFace />
                     {project?.isolated ? 'Restaurar fondo' : 'Aislar retrato'}
                   </button>
-                  <button className="secondary wide engine-link" onClick={onEngine}>
+                  <button className="secondary wide engine-link" onClick={() => actions.open('engine')}>
                     <WandSparkles />
-                    Motor de dibujo · {engineName}
+                    Motor de dibujo · {engineNames[session.engine]}
                   </button>
                 </>
               ) : (
@@ -416,7 +431,7 @@ export function Inspector({
                       <input
                         type="checkbox"
                         checked={history}
-                        onChange={(e) => setHistory(e.target.checked)}
+                        onChange={(e) => set({ history: e.target.checked })}
                       />
                       Guías anteriores
                     </label>
@@ -427,7 +442,7 @@ export function Inspector({
                   </button>
                 </>
               )}
-              {ink && !photoMode && slider('ink', 'Mis trazos')}
+              {!!session.strokes.length && !photoMode && slider('ink', 'Mis trazos')}
             </>
           )}
         </div>
@@ -437,15 +452,18 @@ export function Inspector({
           className="secondary"
           label="Paso anterior"
           disabled={!step}
-          onClick={() => select(step - 1)}
+          onClick={() => actions.selectStep(step - 1)}
         >
           <ChevronLeft />
         </IconButton>
-        <button className="primary" onClick={() => (last ? onExport() : select(step + 1))}>
-          {last ? 'Exportar capas' : 'Siguiente'}
+        <button
+          className="primary"
+          onClick={() => (last ? actions.open('export') : actions.selectStep(step + 1))}
+        >
+          <span>{last ? 'Exportar capas' : 'Siguiente'}</span>
           {last ? <PanelsTopLeft /> : <ChevronRight />}
         </button>
       </div>
     </>
   )
-}
+})

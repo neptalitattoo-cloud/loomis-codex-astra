@@ -1,54 +1,8 @@
-import { test, expect, type Page } from '@playwright/test'
 import { steps } from '../src/lessons'
 import sharp from 'sharp'
+import { button, controls, drag, expect, menu, open, sample, test } from './helpers'
 
-function button(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true })
-}
-async function controls(page: Page) {
-  const panel = button(page, 'Controles de capas')
-  if (await panel.isVisible()) await panel.tap()
-}
-async function menu(page: Page) {
-  const open = button(page, 'Ver pasos')
-  if (await open.isVisible()) await open.tap()
-}
-async function drag(page: Page, dx = 30, dy = 20) {
-  const box = (await page.locator('.paper').boundingBox())!
-  const x = box.x + box.width * 0.5,
-    y = box.y + box.height * 0.52
-  await page.mouse.move(x, y)
-  await page.mouse.down()
-  await page.mouse.move(x + dx, y + dy, { steps: 9 })
-  await page.mouse.up()
-}
-function sample(page: Page, ink = false) {
-  return page
-    .locator(ink ? 'canvas[aria-label="Práctica"]' : 'canvas[data-detection]')
-    .evaluate((canvas: HTMLCanvasElement) => {
-      const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
-      let orange = 0,
-        black = 0,
-        opaque = 0,
-        hash = 1
-      for (let i = 0; i < data.length; i += 4) {
-        if (data[i] - data[i + 1] > 45 && data[i] > 180) orange++
-        if (data[i + 3]) opaque++
-        if (data[i] < 120 && data[i + 3] > 100) black++
-        hash = (Math.imul(hash, 31) + data[i + 2]) | 0
-      }
-      return { orange, black, opaque, hash }
-    })
-}
-async function ready(page: Page) {
-  await page.locator('.thumb canvas').first().waitFor({ state: 'attached' })
-  await page.evaluate(() => document.fonts.ready)
-}
-
-test.beforeEach(async ({ page }) => {
-  await page.goto('./')
-  await ready(page)
-})
+test.beforeEach(({ page }) => open(page))
 
 test('interfaz adaptada y recorrido completo con diez dibujos diferentes', async ({ page }, info) => {
   const box = (await page.locator('.paper').boundingBox())!
@@ -186,24 +140,25 @@ test('sin red desde la recarga, detecta una imagen nueva y aísla el fondo', asy
   })
   const paths = await page.evaluate(async () => {
     await navigator.serviceWorker.ready
-    const keys = await caches.keys()
-    const cache = await caches.open(keys.find((k) => k.startsWith('loomis:'))!)
-    return (await cache.keys()).map((x) => x.url)
+    const names = (await caches.keys()).filter((k) => k.startsWith('loomis:'))
+    const stored = names.map(async (name) => (await (await caches.open(name)).keys()).map((x) => x.url))
+    return (await Promise.all(stored)).flat()
   })
   for (const asset of [
     'manifest.webmanifest',
     'retrato.jpg',
     'face_landmarker.task',
     'vision_wasm_internal.wasm',
-    'vision_wasm_nosimd_internal.wasm',
     'selfie_segmenter.tflite',
   ]) {
     expect(paths.some((path) => path.endsWith(asset))).toBe(true)
   }
+  // Son 11 MB que este navegador nunca usaría.
+  expect(paths.some((path) => path.includes('nosimd'))).toBe(false)
   await page.waitForFunction(() => !!navigator.serviceWorker.controller)
   await context.setOffline(true)
   await page.reload()
-  await ready(page)
+  await page.locator('.thumb canvas').first().waitFor({ state: 'attached' })
   await menu(page)
   await button(page, 'Ayuda y atajos').click()
   await expect(page.getByText('Disponible sin conexión')).toBeVisible()
@@ -216,7 +171,7 @@ test('sin red desde la recarga, detecta una imagen nueva y aísla el fondo', asy
   const canvas = page.locator('canvas[data-detection]')
   await expect(canvas).toHaveAttribute('data-detection', 'detected', { timeout: 30000 })
   await expect(canvas).toHaveAttribute('width', '700')
-  await ready(page)
+  await page.locator('.thumb canvas').first().waitFor({ state: 'attached' })
   await button(page, 'Lápiz').click()
   await controls(page)
   await button(page, 'Aislar retrato').click()
@@ -327,6 +282,8 @@ test('el trazo responde al grosor y al dispositivo de entrada', async ({
     expect(await pen(0.93)).toBeGreaterThan(light * 2)
     if (touch) {
       await button(page, 'Deshacer').click()
+      // Tras el lápiz, los contactos se ignoran un segundo: podrían ser la palma.
+      await page.waitForTimeout(1100)
       const contacts = (gap: number) => [
         { x: x - gap, y, id: 1 },
         { x: x + gap, y, id: 2 },

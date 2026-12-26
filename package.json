@@ -8,13 +8,16 @@
     "build": "tsc --noEmit && vite build && node scripts/offline.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "npm run build && playwright test",
+    "check:worker": "tsc --noEmit -p worker"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/source-serif-4": "^5.3.2",
-    "@mediapipe/tasks-vision": "^0.10.32",
+    "@mediapipe/tasks-vision": "0.10.32",
     "fflate": "^0.8.4",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",

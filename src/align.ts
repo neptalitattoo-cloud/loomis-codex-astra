@@ -1,3 +1,4 @@
+import { context2d } from './canvas'
 import { detectFace, type Point } from './detection'
 import type { PencilStudies } from './pencil'
 import { canvasOf, studiesFor, type Project } from './studio'
@@ -103,7 +104,7 @@ export async function externalStudies(
     })
     signal.throwIfAborted()
     const { width, height } = canvas
-    const ctx = canvas.getContext('2d')!
+    const ctx = context2d(canvas)
     const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight)
     const w = image.naturalWidth * scale,
       h = image.naturalHeight * scale

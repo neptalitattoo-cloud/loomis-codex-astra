@@ -7,9 +7,16 @@ process.env.TMPDIR = resolve('.work')
 const baseURL = 'http://127.0.0.1:4173/loomis-codex-astra/'
 const chromium = {
   browserName: 'chromium' as const,
-  ...(existsSync('/usr/bin/google-chrome') ? { channel: 'chrome' } : {}),
+  // En CI se usa siempre el Chromium que acompaña a esta versión de Playwright.
+  ...(!process.env.CI && existsSync('/usr/bin/google-chrome') ? { channel: 'chrome' } : {}),
 }
 const launcher = resolve('.work/webkit/launch.sh')
+const webkit = {
+  browserName: 'webkit' as const,
+  launchOptions: { executablePath: existsSync(launcher) ? launcher : undefined },
+}
+const touch = { isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
+const sameEverywhere = ['**/external.spec.ts', '**/export.spec.ts', '**/stores.spec.ts']
 
 export default defineConfig({
   testDir: './tests',
@@ -27,26 +34,20 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { ...chromium, viewport: { width: 1440, height: 900 } } },
+    { name: 'movil', use: { ...chromium, ...touch, viewport: { width: 390, height: 844 } } },
+    { name: 'ipad', use: { ...webkit, ...touch, viewport: { width: 1024, height: 768 } } },
+    // Mismos motores en otras formas de pantalla. Los proveedores, las monedas y el
+    // contenido de las capas no dependen del tamaño y ya se prueban arriba.
     {
-      name: 'movil',
-      use: {
-        ...chromium,
-        viewport: { width: 390, height: 844 },
-        isMobile: true,
-        hasTouch: true,
-        deviceScaleFactor: 2,
-      },
+      name: 'ipad-vertical',
+      testIgnore: sameEverywhere,
+      use: { ...webkit, ...touch, viewport: { width: 768, height: 1024 } },
     },
     {
-      name: 'ipad',
-      use: {
-        browserName: 'webkit',
-        viewport: { width: 1024, height: 768 },
-        isMobile: true,
-        hasTouch: true,
-        deviceScaleFactor: 2,
-        launchOptions: { executablePath: existsSync(launcher) ? launcher : undefined },
-      },
+      // iPhone con las barras de Safari visibles.
+      name: 'movil-compacto',
+      testIgnore: sameEverywhere,
+      use: { ...chromium, ...touch, viewport: { width: 390, height: 664 } },
     },
   ],
 })

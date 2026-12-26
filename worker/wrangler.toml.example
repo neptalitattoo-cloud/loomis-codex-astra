@@ -1,0 +1,53 @@
+# Configuración de ejemplo. NO hay nada desplegado.
+# Cuando toque: cp wrangler.toml.example wrangler.toml, y completa lo marcado PENDIENTE.
+# Los secretos nunca van aquí: usa `npx wrangler secret put NOMBRE`.
+
+name = "loomis-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+# Publica solo en tu dominio, no en *.workers.dev.
+workers_dev = false
+
+[vars]
+# Orígenes exactos de la app: iOS y Android. Sin espacios, comodines ni barra final.
+ALLOWED_ORIGINS = "capacitor://localhost,https://localhost"
+
+# --- Lo siguiente hará falta en producción. El esqueleto no lo usa todavía. ---
+
+# Interruptor de emergencia: "false" detiene la IA sin publicar otra versión.
+# IA_ACTIVA = "true"
+# Tope de gasto. Al alcanzarlo se rechazan dibujos nuevos y se envía una alerta.
+# PRESUPUESTO_DIARIO_USD = "10"
+# PENDIENTE: identificador exacto de Nano Banana 3, copiado de AI Studio.
+# No uses gemini-2.5-flash-image: Google lo retira a partir del 15 de marzo de 2027.
+# GEMINI_MODEL = ""
+
+# [[routes]]
+# pattern = "api.PENDIENTE.example/*"
+# zone_name = "PENDIENTE.example"
+
+# Un objeto por persona: atiende sus operaciones de una en una y evita el doble gasto.
+# [[durable_objects.bindings]]
+# name = "WALLET"
+# class_name = "Wallet"
+#
+# [[migrations]]
+# tag = "v1"
+# new_sqlite_classes = ["Wallet"]
+
+# Registro contable, sin fotos ni indicaciones. Elige una ubicación en la UE al crearla.
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "loomis-contabilidad"
+# database_id = "PENDIENTE"
+
+# Contadores anónimos: resultado, calidad, duración y coste.
+# [[analytics_engine_datasets]]
+# binding = "METRICS"
+# dataset = "loomis_ia"
+
+# Límites por persona y por IP. Comprueba la sintaxis en la documentación de tu versión.
+# [[ratelimits]]
+# name = "LIMITER"
+# namespace_id = "1001"
+# simple = { limit = 6, period = 60 }
