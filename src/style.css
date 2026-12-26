@@ -1925,6 +1925,30 @@ dialog:has(.engine-panel) {
   }
 }
 
+/* Monedero de la cabecera. El saldo siempre está a la vista. */
+.wallet {
+  gap: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.coin {
+  color: var(--peach);
+  flex-shrink: 0;
+}
+button .coin {
+  width: 22px;
+  height: 22px;
+}
+.primary .coin {
+  color: inherit;
+}
+.header-actions .wallet span {
+  display: inline;
+}
+.header-actions .wallet {
+  width: auto;
+  min-width: 44px;
+  padding: 0 13px 0 10px;
+}
 @media (max-width: 1190px) {
   .header-actions .engine-trigger,
   .header-actions .photo-trigger {
@@ -1968,6 +1992,9 @@ header {
   }
   .brand-group {
     flex: 1;
+  }
+  .wallet {
+    order: 1;
   }
   .export-trigger {
     order: 2;
@@ -2248,5 +2275,276 @@ header {
   .app:not(.focus) {
     grid-template-areas: 'head' 'studio' 'detail';
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Bienvenida. */
+.welcome {
+  width: min(540px, calc(100vw - 32px));
+  max-height: min(96dvh, 780px);
+  overflow: hidden auto;
+  border-radius: 22px;
+}
+.welcome-content {
+  outline: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 12px 24px 24px;
+  touch-action: pan-y;
+}
+.welcome-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  min-height: 48px;
+}
+.welcome-dots {
+  display: flex;
+  gap: 7px;
+}
+.welcome-dots i {
+  width: 20px;
+  height: 4px;
+  border-radius: 4px;
+  background: #4b4c50;
+  transition:
+    width 0.2s,
+    background 0.2s;
+}
+.welcome-dots .current {
+  width: 36px;
+  background: var(--accent);
+}
+.welcome-skip {
+  height: 44px;
+  margin-right: -12px;
+  padding: 0 12px;
+  color: var(--sub);
+}
+.welcome-art {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  height: min(46dvh, 370px);
+  overflow: hidden;
+  border-radius: 14px;
+  background: #141517 radial-gradient(circle, #ffffff17 0.85px, transparent 1px) center / 18px 18px;
+  animation: appear 0.3s backwards;
+}
+.welcome-art canvas {
+  max-width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.welcome-text {
+  min-height: 176px;
+  padding-top: 20px;
+}
+.welcome-text h2 {
+  font: 540 28px/1.14 var(--serif);
+  letter-spacing: -0.8px;
+  text-wrap: balance;
+}
+.welcome-text p {
+  margin: 10px 0 0;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.welcome-text .welcome-note {
+  font-size: 13.5px;
+  color: #ffb291;
+}
+.welcome-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 10px;
+  margin-top: 18px;
+}
+.welcome-actions button {
+  height: 48px;
+  font-size: 15px;
+}
+.welcome-actions .primary {
+  flex: 1;
+}
+.welcome-sheet {
+  position: relative;
+  width: min(90cqw, 92cqh);
+  aspect-ratio: 16 / 15;
+  border-radius: 3px;
+  background: #faf8f5;
+  box-shadow: 0 8px 26px #0007;
+}
+.welcome-sheet svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.welcome-ink path,
+.welcome-shade {
+  stroke-dasharray: 420;
+  animation: trace 0.8s ease-out backwards;
+}
+.welcome-ink path:nth-child(2) {
+  animation-delay: 0.35s;
+}
+.welcome-ink path:nth-child(3) {
+  animation-delay: 0.7s;
+}
+.welcome-ink path:nth-child(n + 4) {
+  animation-delay: 1s;
+}
+.welcome-shade {
+  animation-delay: 1.4s;
+}
+.welcome-chip {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px 8px 10px;
+  border: 1px solid #55565b;
+  border-radius: 99px;
+  background: var(--raised);
+  box-shadow: 0 5px 16px #0006;
+  font-size: 13px;
+  font-weight: 600;
+}
+.welcome-chip svg {
+  width: 16px;
+  height: 16px;
+  color: var(--peach);
+}
+.welcome-prices {
+  display: grid;
+  gap: 12px;
+  width: min(420px, 100%);
+  padding: 0 16px;
+}
+.welcome-prices > div {
+  padding: 16px 18px;
+  border: 1px solid #45464a;
+  border-radius: 14px;
+  background: var(--raised);
+}
+.welcome-prices > div:first-child {
+  border-color: var(--accent);
+  background: #33291f;
+  background: color-mix(in srgb, var(--accent) 11%, #242528);
+}
+.welcome-prices p {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0;
+}
+.welcome-prices svg {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  color: var(--peach);
+}
+.welcome-prices strong {
+  flex: 1;
+  font-size: 16px;
+  color: var(--text);
+}
+.welcome-prices b {
+  font-size: 13.5px;
+  font-weight: 640;
+  color: var(--sub);
+}
+.welcome-prices ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 10px;
+  margin: 13px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.welcome-prices li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  line-height: 1.3;
+  color: #d4d4d7;
+}
+.welcome-prices li svg {
+  width: 17px;
+  height: 17px;
+}
+.welcome-prices > div:first-child b {
+  color: var(--peach);
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes trace {
+  from {
+    stroke-dashoffset: 420;
+  }
+}
+/* En el móvil ocupa toda la pantalla y la ilustración cede el sitio que falte. */
+@media (max-width: 700px) and (min-height: 501px) {
+  .welcome {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .welcome-content {
+    height: 100%;
+    padding: calc(env(safe-area-inset-top) + 6px) 20px calc(env(safe-area-inset-bottom) + 20px);
+  }
+  .welcome-page {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .welcome-art {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+  }
+  .welcome-text {
+    min-height: 190px;
+  }
+}
+@media (max-height: 500px) {
+  .welcome {
+    width: min(780px, calc(100vw - 24px));
+  }
+  .welcome-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 22px;
+  }
+  .welcome-art {
+    height: calc(100dvh - 160px);
+  }
+  .welcome-text {
+    min-height: 0;
+    padding-top: 0;
+  }
+  .welcome-text h2 {
+    font-size: 23px;
+  }
+  .welcome-text p {
+    margin-top: 7px;
+    font-size: 14px;
+  }
+  .welcome-actions {
+    margin-top: 12px;
   }
 }

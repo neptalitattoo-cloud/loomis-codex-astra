@@ -23,10 +23,12 @@ import { Dialog } from './Dialog'
 import { EnginePanel } from './EnginePanel'
 import { engineNames, makeDrawing, type Drawing, type Options } from './engines'
 import type { Provider } from './external'
+import { onboardingSeen, rememberOnboarding } from './onboarding'
 import { Stage } from './Stage'
+import { Welcome } from './Welcome'
 import { defaults } from './geometry'
 import { guideCount, steps } from './lessons'
-import { registerOffline } from './offline'
+import { isNativeApp, registerOffline } from './offline'
 import { createAutosave, createStore, withTimeout, type SaveStatus } from './persistence'
 import { emptySession, hasWork, reduce, restore, snapshotOf, type Session } from './session'
 import {
@@ -78,6 +80,7 @@ function App() {
   const [folded, setFolded] = useState({ lesson: false, practice: true, adjust: false })
   const [dragging, setDragging] = useState(false)
   const [dialog, setDialog] = useState<DialogName>()
+  const [welcome, setWelcome] = useState(() => !onboardingSeen())
   const [generating, setGenerating] = useState(false)
   const [busy, setBusy] = useState('')
   const [notice, setNotice] = useState<Notice>()
@@ -409,7 +412,7 @@ function App() {
   })
   useEffect(() => {
     const hotkey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || dialog || busy) return
+      if (e.defaultPrevented || dialog || welcome || busy) return
       if (['INPUT', 'SELECT'].includes((e.target as Element)?.tagName)) return
       const key = e.key.toLowerCase()
       if (e.key === 'Escape') {
@@ -693,6 +696,19 @@ function App() {
                 Tu trabajo se guarda solo en este navegador y se recupera al volver. Expórtalo si quieres
                 conservarlo: Safari puede borrar los datos de una web que no visitas en siete días.
               </p>
+              <p>
+                El modo local es siempre gratis. Las monedas solo sirven para los acabados con IA, que
+                son opcionales y para mayores de 18 años.
+              </p>
+              <button
+                className="secondary wide"
+                onClick={() => {
+                  setDialog(undefined)
+                  setWelcome(true)
+                }}
+              >
+                Ver la bienvenida
+              </button>
               <h3>Ajustes de precisión</h3>
               <p>
                 En los seis primeros pasos, abre Ajustar guías. Conjunto mueve todas las guías y Esfera
@@ -715,14 +731,18 @@ function App() {
                   </p>
                 ))}
               </div>
-              <h3>Instalar en iPad o iPhone</h3>
-              <p>
-                En Safari, pulsa Compartir y elige Añadir a pantalla de inicio. Abre la app una vez con
-                conexión y espera a que se guarde la copia local.
-              </p>
-              <span className="offline">
-                {ready ? 'Disponible sin conexión' : 'La copia sin conexión aún no está lista'}
-              </span>
+              {!isNativeApp() && (
+                <>
+                  <h3>Instalar en iPad o iPhone</h3>
+                  <p>
+                    En Safari, pulsa Compartir y elige Añadir a pantalla de inicio. Abre la app una vez
+                    con conexión y espera a que se guarde la copia local.
+                  </p>
+                  <span className="offline">
+                    {ready ? 'Disponible sin conexión' : 'La copia sin conexión aún no está lista'}
+                  </span>
+                </>
+              )}
             </>
           )}
           {dialog === 'tip' && (
@@ -768,6 +788,14 @@ function App() {
             </p>
           )}
         </Dialog>
+      )}
+      {welcome && (
+        <Welcome
+          close={(end) => {
+            rememberOnboarding(end)
+            setWelcome(false)
+          }}
+        />
       )}
     </main>
   )

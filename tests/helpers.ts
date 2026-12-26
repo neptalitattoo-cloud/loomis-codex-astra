@@ -1,8 +1,26 @@
 import { expect, test as base, type Page } from '@playwright/test'
 import sharp from 'sharp'
 
-// Ninguna prueba puede incumplir la política de contenido de la versión compilada.
-export const test = base.extend<{ policy: void }>({
+// La bienvenida solo aparece en la primera visita. Las pruebas la dan por vista en esta
+// pestaña, igual que hace la app si localStorage está lleno, y no dejan rastro en él.
+// Para probarla: test.use({ welcome: true }).
+export const test = base.extend<{ welcome: boolean; seen: void; policy: void }>({
+  welcome: [false, { option: true }],
+  seen: [
+    async ({ context, welcome }, use) => {
+      if (!welcome)
+        await context.addInitScript(() => {
+          try {
+            sessionStorage.setItem('loomis.onboarding.v1', 'saltado')
+          } catch {
+            // Las páginas en blanco no tienen almacenamiento.
+          }
+        })
+      await use()
+    },
+    { auto: true },
+  ],
+  // Ninguna prueba puede incumplir la política de contenido de la versión compilada.
   policy: [
     async ({ page }, use, info) => {
       const violations: string[] = []

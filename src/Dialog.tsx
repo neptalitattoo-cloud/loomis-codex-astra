@@ -2,18 +2,21 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { IconButton } from './Controls'
 
-interface DialogProps {
-  close: () => void
-  title: string
-  /** Motivo por el que no se puede cerrar todavía. Se muestra al intentarlo. */
-  locked?: string
+interface ModalProps {
+  label: string
+  className?: string
+  /** Escape, el gesto de volver de Android o, si se permite, un toque fuera. */
+  dismiss: () => void
+  /** Sigue abierto aunque el navegador insista en cerrarlo. */
+  locked?: boolean
+  /** Un toque fuera no lo cierra. */
+  firm?: boolean
   children: ReactNode
 }
 
-export function Dialog({ close, title, locked, children }: DialogProps) {
+export function Modal({ label, className, dismiss, locked, firm, children }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const pressedOutside = useRef(false)
-  const [insisted, setInsisted] = useState(false)
   // La limpieza de useLayoutEffect se ejecuta con el diálogo aún en la página: el
   // navegador puede devolver el foco al botón que lo abrió.
   useLayoutEffect(() => {
@@ -21,31 +24,50 @@ export function Dialog({ close, title, locked, children }: DialogProps) {
     dialog.showModal()
     return () => dialog.close()
   }, [])
-  const attempt = () => (locked ? setInsisted(true) : close())
   return (
     <dialog
       ref={ref}
-      aria-label={title}
+      aria-label={label}
+      className={className}
       onCancel={(e) => {
         if (e.target !== ref.current) return
         e.preventDefault()
-        attempt()
+        dismiss()
       }}
       // Chromium cierra el diálogo con un segundo Escape aunque se cancele el primero.
       // Sin esto, React seguiría creyendo que está abierto y no abriría ningún otro.
       onClose={(e) => {
         if (e.target !== ref.current) return
         if (locked) ref.current.showModal()
-        attempt()
+        dismiss()
       }}
       onPointerDown={(e) => {
         pressedOutside.current = e.target === ref.current
       }}
       // Seleccionar texto y soltar fuera también termina en un clic sobre el fondo.
       onClick={(e) => {
-        if (e.target === ref.current && pressedOutside.current) attempt()
+        if (!firm && e.target === ref.current && pressedOutside.current) dismiss()
       }}
     >
+      {children}
+    </dialog>
+  )
+}
+
+interface DialogProps {
+  close: () => void
+  title: string
+  /** Motivo por el que no se puede cerrar todavía. Se muestra al intentarlo. */
+  locked?: string
+  className?: string
+  children: ReactNode
+}
+
+export function Dialog({ close, title, locked, className, children }: DialogProps) {
+  const [insisted, setInsisted] = useState(false)
+  const attempt = () => (locked ? setInsisted(true) : close())
+  return (
+    <Modal label={title} className={className} dismiss={attempt} locked={!!locked}>
       <div className="dialog-content">
         <div className="dialog-title">
           <h2>{title}</h2>
@@ -58,6 +80,6 @@ export function Dialog({ close, title, locked, children }: DialogProps) {
           {insisted && locked}
         </p>
       </div>
-    </dialog>
+    </Modal>
   )
 }
