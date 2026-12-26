@@ -39,7 +39,9 @@ function contentSecurityPolicy(): Plugin {
 }
 
 export default defineConfig({
-  base: '/loomis-codex-astra/',
+  // GitHub Pages publica en una subcarpeta. En la app de las tiendas los archivos se abren
+  // desde la raíz, con rutas relativas: VITE_BASE=./ npm run build (docs/capacitor.md).
+  base: process.env.VITE_BASE || '/loomis-codex-astra/',
   plugins: [react(), contentSecurityPolicy()],
   build: { target: 'es2022' },
   server: { host: '127.0.0.1' },
