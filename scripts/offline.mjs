@@ -11,18 +11,32 @@ const files = readdirSync(output, { recursive: true, withFileTypes: true })
   .sort()
 
 // Una foto o un modelo pueden cambiar conservando el mismo nombre.
-const hash = createHash('sha256').update(template)
-let bytes = 0
-for (const path of files) {
-  const data = readFileSync(join(output, path))
-  bytes += data.length
-  hash.update(JSON.stringify([path, data.length])).update(data)
+function group(paths) {
+  const hash = createHash('sha256')
+  let bytes = 0
+  for (const path of paths) {
+    const data = readFileSync(join(output, path))
+    bytes += data.length
+    hash.update(JSON.stringify([path, data.length])).update(data)
+  }
+  const version = hash.digest('hex').slice(0, 20)
+  const urls = paths.map((path) => path.split(sep).map(encodeURIComponent).join('/'))
+  return { version, urls, bytes }
 }
-const version = hash.digest('hex').slice(0, 20)
-const urls = files.map((path) => path.split(sep).map(encodeURIComponent).join('/'))
+
+// Los modelos y el WebAssembly casi nunca cambian. Con su propia versión, un
+// cambio de CSS o JavaScript no obliga a descargarlos otra vez.
+const isVision = (path) => path.startsWith('vision' + sep)
+const vision = group(files.filter(isVision))
+const app = group(files.filter((path) => !isVision(path)))
 const script = template
-  .replace('__VERSION__', version)
-  .replace('/* ARCHIVOS */ []', () => JSON.stringify(urls, null, 2))
+  .replace('__APP__', app.version)
+  .replace('__VISION__', vision.version)
+  .replace('/* ARCHIVOS */ []', () => JSON.stringify(app.urls, null, 2))
+  .replace('/* VISION */ []', () => JSON.stringify(vision.urls, null, 2))
 
 writeFileSync(join(output, 'sw.js'), script)
-console.log(`Sin conexión · ${files.length} archivos · ${(bytes / 1e6).toFixed(2)} MB · ${version}`)
+for (const [name, { urls, bytes, version }] of Object.entries({ app, vision }))
+  console.log(
+    `Sin conexión · ${name} · ${urls.length} archivos · ${(bytes / 1e6).toFixed(2)} MB · ${version}`,
+  )
