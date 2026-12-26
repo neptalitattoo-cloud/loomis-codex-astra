@@ -43,6 +43,26 @@ test('un detector que no carga no se confunde con una foto sin rostro', async ({
   await expect(page.getByText('Rostro detectado')).toBeVisible()
 })
 
+test('el rostro se busca en un worker, sin cargar el modelo en la página', async ({ page }) => {
+  await open(page)
+  const webgl = await page.evaluate(
+    () => /Chrome/.test(navigator.userAgent) && !!new OffscreenCanvas(1, 1).getContext('webgl2'),
+  )
+  test.skip(
+    !webgl,
+    'Sin WebGL en los workers, como en el WebKit de pruebas, el análisis va en la página',
+  )
+  const workers: string[] = []
+  const requests: string[] = []
+  page.on('worker', (worker) => workers.push(worker.url()))
+  page.on('request', (request) => requests.push(request.url()))
+  await upload(page)
+  await expect(canvas(page)).toHaveAttribute('data-detection', 'detected', { timeout: 30000 })
+  expect(workers.some((url) => url.includes('/vision.worker'))).toBe(true)
+  // La página solo descarga su propia copia de MediaPipe si el worker falla.
+  expect(requests.some((url) => url.includes('/vision_bundle'))).toBe(false)
+})
+
 test('si falla el dibujo, lo explica y permite reintentar', async ({ page }) => {
   await page.route('**/assets/pencil*', (route) => route.abort())
   await page.goto('./')

@@ -1,18 +1,4 @@
-import type { ImageSegmenter } from '@mediapipe/tasks-vision'
-
-let pending: Promise<ImageSegmenter> | undefined
-
-async function loadSegmenter() {
-  const { FilesetResolver, ImageSegmenter } = await import('@mediapipe/tasks-vision')
-  const root = `${import.meta.env.BASE_URL}vision`
-  const wasm = await FilesetResolver.forVisionTasks(root)
-  return ImageSegmenter.createFromOptions(wasm, {
-    baseOptions: { modelAssetPath: `${root}/selfie_segmenter.tflite`, delegate: 'CPU' },
-    runningMode: 'IMAGE',
-    outputConfidenceMasks: true,
-    outputCategoryMask: false,
-  })
-}
+import { analyse } from './offload'
 
 const failure = 'No se pudo separar el retrato del fondo.'
 
@@ -46,21 +32,7 @@ export function applyMask(pixels: ImageData, mask: Float32Array): ImageData {
 export async function isolate(source: HTMLCanvasElement): Promise<ImageData> {
   const context = source.getContext('2d')
   if (!context || !source.width || !source.height) throw new Error(failure)
-  pending ??= loadSegmenter().catch((error: unknown) => {
-    pending = undefined
-    throw error
-  })
-  const segmenter = await pending
-  const result = segmenter.segment(source)
-  try {
-    const masks = result.confidenceMasks
-    // El modelo binario devuelve sólo la probabilidad de «persona». El
-    // formato con dos canales coloca «fondo» primero y «persona» después.
-    const mask = masks?.[1] ?? masks?.[0]
-    if (!mask || mask.width !== source.width || mask.height !== source.height) throw new Error(failure)
-    const image = context.getImageData(0, 0, source.width, source.height)
-    return applyMask(image, mask.getAsFloat32Array())
-  } finally {
-    result.close()
-  }
+  const mask = await analyse('person', source)
+  if (!mask) throw new Error(failure)
+  return applyMask(context.getImageData(0, 0, source.width, source.height), mask)
 }

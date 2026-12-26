@@ -44,6 +44,9 @@ export default defineConfig({
   base: process.env.VITE_BASE || '/loomis-codex-astra/',
   plugins: [react(), contentSecurityPolicy()],
   build: { target: 'es2022' },
+  // MediaPipe carga su WebAssembly con importScripts, que solo existe en los workers
+  // clásicos. Estos no admiten módulos, así que cada uno va en un único archivo.
+  worker: { format: 'iife', rollupOptions: { output: { inlineDynamicImports: true } } },
   server: { host: '127.0.0.1' },
   test: { include: ['src/**/*.test.ts', 'worker/src/**/*.test.ts'] },
 })
